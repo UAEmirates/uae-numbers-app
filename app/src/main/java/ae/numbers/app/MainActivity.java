@@ -12,7 +12,16 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.util.Base64;
+
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -21,6 +30,7 @@ public class MainActivity extends Activity {
     private static final String BASE = "https://uae-numbers.local/";
     private WebView web;
     private boolean loaded = false;
+    private String pendingSearch = null;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -47,9 +57,30 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 loaded = true;
+                runPendingSearch();
             }
         });
         web.loadDataWithBaseURL(BASE, readAsset("index.html"), "text/html", "utf-8", null);
+        takeSearch(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeSearch(intent);
+        if (loaded) runPendingSearch();
+    }
+
+    /** A tapped alert notification carries the alert's search so the app opens on the matching numbers. */
+    private void takeSearch(Intent intent) {
+        if (intent != null && intent.hasExtra(AlertJob.EXTRA_SEARCH)) pendingSearch = intent.getStringExtra(AlertJob.EXTRA_SEARCH);
+    }
+
+    private void runPendingSearch() {
+        if (pendingSearch == null) return;
+        String js = "window.openSearch&&window.openSearch(" + JSONObject.quote(pendingSearch) + ")";
+        pendingSearch = null;
+        web.evaluateJavascript(js, null);
     }
 
     @Override
@@ -74,6 +105,51 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        /** Saves the alert rules (JSON array) for the background check and schedules or cancels it. */
+        @JavascriptInterface
+        public void saveAlerts(String rulesJson) {
+            AlertJob.saveRules(MainActivity.this, rulesJson);
+        }
+
+        @JavascriptInterface
+        public void setLang(String lang) {
+            getSharedPreferences("alerts", MODE_PRIVATE).edit().putString("lang", lang).apply();
+        }
+
+        @JavascriptInterface
+        public void askNotify() {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7));
+            }
+        }
+
+        @JavascriptInterface
+        public boolean canNotify() {
+            return Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        /** Shares a PNG (base64) made by the page, with a short text, through the phone's share menu. */
+        @JavascriptInterface
+        public void shareImage(String base64Png, String text, String name) {
+            try {
+                File dir = new File(getCacheDir(), "share");
+                dir.mkdirs();
+                String safe = name.replaceAll("[^0-9A-Za-z_-]", "") + ".png";
+                try (FileOutputStream out = new FileOutputStream(new File(dir, safe))) {
+                    out.write(Base64.decode(base64Png, Base64.DEFAULT));
+                }
+                Uri uri = Uri.parse("content://" + ShareProvider.AUTHORITY + "/" + safe);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("image/png");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, null);
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> startActivity(chooser));
+            } catch (Exception ignored) { }
         }
 
         @JavascriptInterface
