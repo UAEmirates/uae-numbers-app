@@ -1,0 +1,75 @@
+package ae.numbers.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+    // The page runs on this made-up https origin so its local storage (favorites, last data) persists.
+    private static final String BASE = "https://uae-numbers.local/";
+    private WebView web;
+    private boolean loaded = false;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (u.toString().startsWith(BASE)) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                } catch (Exception ignored) { }
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                loaded = true;
+            }
+        });
+        web.loadDataWithBaseURL(BASE, readAsset("index.html"), "text/html", "utf-8", null);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (loaded) web.evaluateJavascript("window.refresh&&window.refresh(true)", null);
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.goBack?window.goBack():false", v -> {
+            if (!"true".equals(v)) MainActivity.super.onBackPressed();
+        });
+    }
+
+    private String readAsset(String name) {
+        try (InputStream in = getAssets().open(name)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString(StandardCharsets.UTF_8.name());
+        } catch (Exception e) {
+            return "<p>Could not open the app page.</p>";
+        }
+    }
+}

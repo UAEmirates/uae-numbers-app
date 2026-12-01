@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UAE Numbers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday buying tool on a phone
+   IDEA a dealer's shortlist: each number a card like a plate, with price and a WhatsApp button
+   PICTURE the number itself, large, on each card; budget matches stand out in green
+   COLOUR white ground, black ink, UAE green for budget and actions, red for sold
+   TYPE Inter Tight for numbers and heads, Inter for text
+   LAYOUT title + 3 figures, sticky sort chips, filter drawer, card grid (1 col phone, 2-3 on wider) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1411);--ink:light-dark(#111,#eef2ef);--mute:light-dark(#5b6560,#9aa6a0);--line:light-dark(#e3e7e4,#26302b);--green:light-dark(#00732f,#3ccf7a);--gbg:light-dark(#e6f4ea,#15301f);--red:light-dark(#d4202f,#ff5a66);--panel:light-dark(#f5f7f6,#161d19);--card:light-dark(#fff,#141a16);--wa:light-dark(#1f8f4e,#2fb565)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{padding-block:20px 8px}
+h1{font:800 clamp(26px,4.2vw,44px)/1.08 "Inter Tight",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.lede{color:var(--mute);margin:0;font-size:15px;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.kpi{border-top:3px solid var(--ink);padding-top:6px}
+.kpi b{display:block;font:700 clamp(18px,4.5vw,26px)/1.15 "Inter Tight",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi span{color:var(--mute);font-size:13px;display:block}
+.kpi.g{border-color:var(--green)}.kpi.g b{color:var(--green)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px}
+.row{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.row::-webkit-scrollbar{display:none}
+.chip{flex:none;font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.fav[aria-pressed=true]{background:var(--green);border-color:var(--green)}
+.search{width:100%;margin-top:8px;font:16px Inter,sans-serif;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.filters[hidden]{display:none}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 14px;padding:12px;margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.filters input[type=number],.filters select{font:16px Inter,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.filters .chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:40px}
+.filters .chk input{width:20px;height:20px;accent-color:var(--green)}
+.count{color:var(--mute);font-size:14px;margin:12px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;padding-bottom:32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card.in{border-color:var(--green);box-shadow:inset 4px 0 0 var(--green)}
+.card.sold{opacity:.6}
+.top{display:flex;justify-content:space-between;align-items:start;gap:8px}
+.num{font:800 clamp(24px,7vw,28px)/1.1 "Inter Tight",sans-serif;letter-spacing:.01em;white-space:nowrap}
+.star{flex:none;width:44px;height:44px;margin:-8px -8px 0 0;border:0;background:none;cursor:pointer;color:var(--mute);font-size:24px;line-height:1}
+.star[aria-pressed=true]{color:#e0a100}
+.mid{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.price{font:700 20px "Inter Tight",sans-serif;white-space:nowrap}
+.price small{font:500 13px Inter,sans-serif;color:var(--mute)}
+.was{color:var(--mute);text-decoration:line-through;font-size:13px;margin-left:6px}
+.score{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
+.score i{display:inline-block;width:60px;height:8px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.score i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--green);border-radius:4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
+.tag.in{background:var(--green);color:var(--bg);border-color:var(--green)}
+.tag.sold{color:var(--red);border-color:var(--red)}
+.why{font-size:14px;color:var(--mute);margin:0}
+.wa{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:10px;background:var(--wa);color:#fff;font-weight:600;text-decoration:none;font-size:15px;margin-top:auto}
+.wa svg{width:18px;height:18px;fill:currentColor}
+.wa.off{background:var(--panel);color:var(--mute);pointer-events:none}
+.empty{padding:32px 0;color:var(--mute)}
+.note{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-block:16px 32px;max-width:90ch}
+.status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mute)}
+.status button{font:600 13px Inter,sans-serif;min-height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.status .err{color:var(--red)}
+.tag.new{background:#e0a100;color:#111;border-color:#e0a100}
+@media(max-width:600px){.kpi span{font-size:12px}}
+</style>
+</head><body>
+
+<header class="pad"><div class="wrap">
+<h1 id="head">Numbers in your budget</h1>
+<p class="lede" id="lede"></p>
+<div class="kpis" id="kpis"></div>
+<div class="status"><span id="upd">Loading numbers…</span><button id="reload" type="button">Refresh</button></div>
+</div></header>
+
+<div class="bar pad"><div class="wrap">
+<div class="row" id="sorts" role="group" aria-label="Sort">
+<button class="chip" data-s="best" aria-pressed="true">Best match</button>
+<button class="chip" data-s="score">Top score</button>
+<button class="chip" data-s="plo">Price ↑</button>
+<button class="chip" data-s="phi">Price ↓</button>
+<button class="chip" data-s="new">Newest</button>
+<button class="chip" data-s="seller">Seller</button>
+</div>
+<div class="row" style="margin-top:8px">
+<button class="chip" id="inbud" aria-pressed="true">In budget</button>
+<button class="chip fav" id="favs" aria-pressed="false">★ Favorites <span id="favn"></span></button>
+<button class="chip" id="more" aria-expanded="false">Filters</button>
+</div>
+<input class="search" id="q" type="search" placeholder="Search digits, e.g. 777" inputmode="numeric" autocomplete="off">
+<form class="filters" id="f" hidden>
+<label>Budget from (AED)<input type="number" id="lo" value="10000" step="500" min="0"></label>
+<label>Budget to (AED)<input type="number" id="hi" value="15000" step="500" min="0"></label>
+<label>Seller<select id="sel"><option value="">All sellers</option></select></label>
+<label>Carrier<select id="car"><option value="">Any</option><option value="e&amp;">e&</option><option value="du">du</option></select></label>
+<label>Minimum score<select id="min"><option value="0">Any</option><option value="7">7+</option><option value="8">8+</option><option value="9">9+</option></select></label>
+<label class="chk"><input type="checkbox" id="hidesold" checked> Hide sold</label>
+<label class="chk"><input type="checkbox" id="hideask"> Hide ask-price</label>
+<label class="chk"><input type="checkbox" id="hidex"> Hide hidden digits</label>
+</form>
+</div></div>
+
+<main class="pad"><div class="wrap">
+<p class="count" id="count"></p>
+<div class="grid" id="grid"></div>
+<p class="note">Scores are my judgement: repeated digits, few different digits and an easy rhythm score high; X means the seller hides a digit. Booked or reserved numbers count as sold. A number listed by two sellers shows on both cards. The WhatsApp button opens a chat with the seller with a short question already typed; nothing is sent until you press send. Favorites are saved on this phone. The list updates every evening; open the app or tap Refresh to get the latest. Deposits: @050instarqam3 keeps them, @050numbers_ takes them to hold a number. With any seller, pay only once the number is in your name at an official e& or du shop.</p>
+</div></main>
+
+<script>
+{
+const DATA_URL="https://raw.githubusercontent.com/UAEmirates/uae-numbers-app/main/data/numbers.json";
+let D=[];
+const WA={"@050instarqam3":"971553232100","@050.dubai":"971506050100","@050numbers_":"971502999442","@vipnumbers05x":"971508936666","@vip_numbers_055_050":"971551110101"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'':Number(n).toLocaleString('en-US');
+const key=r=>r.seller+'|'+r.number;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let fav=new Set(store.get('favs',[]));
+const saveFavs=()=>store.set('favs',[...fav]);
+let sortBy='best',onlyIn=true,onlyFav=false;
+let newKeys=new Set();
+const dl=d=>{if(!d)return'';const x=new Date(d+'T00:00:00Z');return x.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})};
+function setup(){
+const sellers=[...new Set(D.map(r=>r.seller))];
+const cur=$('sel').value;
+$('sel').innerHTML='<option value="">All sellers</option>'+sellers.map(s=>'<option>'+esc(s)+'</option>').join('');
+if(sellers.includes(cur))$('sel').value=cur;
+const dates=D.map(r=>r.posted_iso).filter(Boolean).sort();
+$('lede').textContent='Every number '+sellers.length+' Instagram sellers posted '+(dates.length?'from '+dl(dates[0])+' to '+dl(dates[dates.length-1]):'in the last month')+', scored out of 10 for an Instagram shop. Prices in AED.';
+}
+const st=()=>({lo:+$('lo').value||0,hi:+$('hi').value||1e9,sel:$('sel').value,car:$('car').value,min:+$('min').value,hidesold:$('hidesold').checked,hideask:$('hideask').checked,hidex:$('hidex').checked,q:$('q').value.replace(/\D/g,'')});
+const inR=(r,s)=>r.price!=null&&r.price>=s.lo&&r.price<=s.hi&&r.status==='Available';
+const waIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+function card(r,s){
+ const i=inR(r,s),sold=r.status==='Sold',ask=r.status==='Ask price',k=key(r),f=fav.has(k);
+ const wa=WA[r.seller];
+ const msg='Hello, is the number '+r.number+' still available? What is the final price?';
+ const btn=sold?'<span class="wa off">Sold</span>':wa?'<a class="wa" href="https://wa.me/'+wa+'?text='+encodeURIComponent(msg)+'">'+waIcon+'Ask '+esc(r.seller)+'</a>':'';
+ return '<article class="card'+(i?' in':'')+(sold?' sold':'')+'">'+
+ '<div class="top"><div class="num">'+esc(r.number)+'</div><button class="star" data-k="'+esc(k)+'" aria-pressed="'+f+'" aria-label="'+(f?'Remove from':'Add to')+' favorites">'+(f?'★':'☆')+'</button></div>'+
+ '<div class="mid"><span class="price">'+(r.price==null?'Ask price':fmt(r.price)+' <small>AED</small>')+(r.was?'<span class="was">'+fmt(r.was)+'</span>':'')+'</span>'+
+ '<span class="score"><i style="--w:'+(r.score*10)+'%"></i>'+r.score+'/10</span></div>'+
+ '<div class="tags">'+(i?'<span class="tag in">In budget</span>':'')+(sold?'<span class="tag sold">Sold</span>':'')+(ask?'<span class="tag">Call for price</span>':'')+(newKeys.has(k)&&!sold?'<span class="tag new">New</span>':'')+'<span class="tag">'+esc(r.seller)+'</span><span class="tag">'+esc(r.carrier)+'</span><span class="tag">Posted '+esc(r.posted)+'</span>'+(r.hidden?'<span class="tag">Hidden digit</span>':'')+'</div>'+
+ '<p class="why">'+esc(r.why)+'</p>'+btn+'</article>';
+}
+function render(){
+ const s=st();
+ const inb=D.filter(r=>inR(r,s));
+ const nU=new Set(inb.map(r=>r.number)).size;
+ const best=inb.slice().sort((a,b)=>b.score-a.score||a.price-b.price)[0];
+ $('head').textContent=nU?nU+' number'+(nU===1?'':'s')+' fit your budget':'No numbers fit your budget';
+ $('kpis').innerHTML=[['g',nU,fmt(s.lo)+' to '+fmt(s.hi)+' AED'],['g',best?esc(best.number):'none',best?'best pick, '+fmt(best.price)+' AED':'best pick'],['',fav.size,'favorites saved']].map(k=>'<div class="kpi '+k[0]+'"><b>'+k[1]+'</b><span>'+k[2]+'</span></div>').join('');
+ $('favn').textContent=fav.size?'('+fav.size+')':'';
+ let rows=D.filter(r=>(!onlyIn||onlyFav||inR(r,s))&&(!onlyFav||fav.has(key(r)))&&(!s.sel||r.seller===s.sel)&&(!s.car||r.carrier===s.car)&&r.score>=s.min&&(!s.hidesold||r.status!=='Sold'||onlyFav)&&(!s.hideask||r.status!=='Ask price')&&(!s.hidex||!r.hidden)&&(!s.q||r.number.replace(/\D/g,'').includes(s.q)));
+ const P=r=>r.price==null?Infinity:r.price;
+ const cmp={best:(a,b)=>(inR(b,s)-inR(a,s))||b.score-a.score||P(a)-P(b),score:(a,b)=>b.score-a.score||P(a)-P(b),plo:(a,b)=>P(a)-P(b)||b.score-a.score,phi:(a,b)=>(b.price||0)-(a.price||0)||b.score-a.score,new:(a,b)=>(b.posted_iso||'').localeCompare(a.posted_iso||'')||b.score-a.score,seller:(a,b)=>a.seller.localeCompare(b.seller)||b.score-a.score}[sortBy];
+ rows.sort(cmp);
+ $('count').textContent=rows.length+' listing'+(rows.length===1?'':'s')+' shown'+(onlyFav?' from your favorites':onlyIn?' in your budget':'');
+ $('grid').innerHTML=rows.length?rows.map(r=>card(r,s)).join(''):'<p class="empty">'+(onlyFav?'No favorites yet. Tap ☆ on a number to save it.':'No numbers match. Try turning off "In budget" or widening the filters.')+'</p>';
+}
+$('sorts').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;sortBy=b.dataset.s;document.querySelectorAll('#sorts .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
+$('inbud').addEventListener('click',()=>{onlyIn=!onlyIn;$('inbud').setAttribute('aria-pressed',onlyIn);render()});
+$('favs').addEventListener('click',()=>{onlyFav=!onlyFav;$('favs').setAttribute('aria-pressed',onlyFav);render()});
+$('more').addEventListener('click',()=>{const f=$('f');f.hidden=!f.hidden;$('more').setAttribute('aria-expanded',!f.hidden)});
+$('f').addEventListener('input',render);$('f').addEventListener('submit',e=>e.preventDefault());
+$('q').addEventListener('input',render);
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;const k=b.dataset.k;fav.has(k)?fav.delete(k):fav.add(k);saveFavs();render()});
+
+const when=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Dubai'})};
+let meta={};
+function apply(j,fresh){
+ const rows=Array.isArray(j)?j:(j&&Array.isArray(j.rows)?j.rows:null);
+ if(!rows)return false;
+ if(fresh){
+  const prev=store.get('lastKeys',null);
+  if(prev&&(j.updated||'')!==store.get('lastUpdated','')){const p=new Set(prev);newKeys=new Set(rows.map(key).filter(k=>!p.has(k)));store.set('newKeys',[...newKeys])}
+  store.set('lastKeys',rows.map(key));store.set('lastUpdated',j.updated||'');
+ }
+ D=rows;meta=Array.isArray(j)?{}:j;Object.assign(WA,meta.wa||{});
+ setup();render();return true;
+}
+newKeys=new Set(store.get('newKeys',[]));
+const cached=store.get('data',null);
+if(cached)apply(cached,false);
+const showUpd=(msg,err)=>{$('upd').innerHTML=(err?'<span class="err">'+esc(err)+'</span> ':'')+esc(msg)};
+let busy=false,lastTry=0;
+window.refresh=async function(auto){
+ if(busy)return;if(auto&&Date.now()-lastTry<60000)return;busy=true;lastTry=Date.now();
+ $('reload').textContent='Updating…';
+ try{
+  const r=await fetch(DATA_URL+'?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();
+  if(!apply(j,true))throw new Error('bad data');
+  store.set('data',j);
+  showUpd(meta.updated?'Updated '+when(meta.updated)+' (UAE time)':'Up to date');
+ }catch(e){
+  const c=store.get('data',null);
+  showUpd(c&&c.updated?'Showing the list from '+when(c.updated)+'.':'No saved list yet.','Could not update. Check your internet.');
+ }finally{busy=false;$('reload').textContent='Refresh'}
+};
+window.goBack=()=>{const f=$('f');if(!f.hidden){f.hidden=true;$('more').setAttribute('aria-expanded',false);return true}return false};
+$('reload').addEventListener('click',()=>window.refresh(false));
+if(!cached){$('grid').innerHTML='<p class="empty">Loading numbers…</p>'}
+window.refresh(false);
+}
+</script>
+</body></html>
