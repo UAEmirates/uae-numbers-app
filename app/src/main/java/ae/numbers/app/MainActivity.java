@@ -68,6 +68,15 @@ public class MainActivity extends Activity {
     /** Lets the page match the phone's status and navigation bars to the chosen light or dark theme. */
     private class NativeUI {
         @JavascriptInterface
+        public String version() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
         public void setBars(String cssColor, boolean dark) {
             runOnUiThread(() -> {
                 int c = parse(cssColor, dark ? Color.BLACK : Color.WHITE);
