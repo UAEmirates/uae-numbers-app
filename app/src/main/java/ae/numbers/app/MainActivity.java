@@ -2,6 +2,9 @@ package ae.numbers.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
+import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebResourceRequest;
@@ -29,6 +32,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        web.addJavascriptInterface(new NativeUI(), "NativeUI");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -59,6 +63,31 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.goBack?window.goBack():false", v -> {
             if (!"true".equals(v)) MainActivity.super.onBackPressed();
         });
+    }
+
+    /** Lets the page match the phone's status and navigation bars to the chosen light or dark theme. */
+    private class NativeUI {
+        @JavascriptInterface
+        public void setBars(String cssColor, boolean dark) {
+            runOnUiThread(() -> {
+                int c = parse(cssColor, dark ? Color.BLACK : Color.WHITE);
+                getWindow().setStatusBarColor(c);
+                getWindow().setNavigationBarColor(c);
+                getWindow().getDecorView().setBackgroundColor(c);
+                int f = getWindow().getDecorView().getSystemUiVisibility();
+                int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                getWindow().getDecorView().setSystemUiVisibility(dark ? (f & ~light) : (f | light));
+            });
+        }
+    }
+
+    private static int parse(String css, int fallback) {
+        try {
+            String[] p = css.replaceAll("[^0-9,]", "").split(",");
+            return Color.rgb(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     private String readAsset(String name) {
