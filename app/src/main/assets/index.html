@@ -155,9 +155,25 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 .link,.al{border:0;background:var(--soft)}
 .hero .setb{border-radius:18px}
 .about .dev b{color:var(--acc-ink,var(--acc))}
+.welcome{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 24px calc(24px + env(safe-area-inset-bottom,0px));text-align:center}
+.welcome[hidden]{display:none}
+.welcome img{width:120px;height:120px;border-radius:28px;box-shadow:0 8px 24px rgb(0 0 0/.15);margin-bottom:14px}
+.welcome h1{margin:0;font:800 28px/1.2 "Inter Tight",sans-serif}
+.welcome h2{margin:0;font:700 24px/1.3 "IBM Plex Sans Arabic",sans-serif}
+.welcome p{margin:22px 0 6px;color:var(--mute);font-size:15px;line-height:1.6}
+.welcome .langs{display:flex;flex-direction:column;gap:12px;width:100%;max-width:340px;margin-top:6px}
+.welcome .langs button{min-height:60px;border-radius:30px;border:0;font:700 20px "IBM Plex Sans Arabic",Inter,sans-serif;cursor:pointer;background:var(--acc);color:var(--on-acc)}
+.welcome .langs button+button{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font-family:Inter,sans-serif}
 </style>
 </head><body>
 
+<div class="welcome" id="welcome" hidden>
+<img id="wlogo" alt="">
+<h1>UAE Numbers</h1>
+<h2>أرقام الإمارات</h2>
+<p>اختر اللغة<br>Choose your language</p>
+<div class="langs"><button type="button" data-wl="ar">العربية</button><button type="button" data-wl="en">English</button></div>
+</div>
 <header class="pad"><div class="wrap">
 <div class="appbar">
 <h1 data-t="app"></h1>
@@ -465,6 +481,9 @@ $('grid').addEventListener('click',e=>{const b=e.target.closest('[data-share]');
 const cached=store.get('data',null);
 if(cached)apply(cached,false);
 applyLang();
+// First launch: full-screen language choice (skipped for people who already used the app)
+if(!store.get('lang',null)&&!cached){$('wlogo').src=logoImg?logoImg.src:'';$('welcome').hidden=false}
+$('welcome').addEventListener('click',e=>{const b=e.target.closest('[data-wl]');if(!b)return;lang=b.dataset.wl;store.set('lang',lang);applyLang();$('welcome').hidden=true});
 window.refresh(false);
 }
 </script>
