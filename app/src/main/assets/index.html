@@ -164,6 +164,10 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 .welcome .langs{display:flex;flex-direction:column;gap:12px;width:100%;max-width:340px;margin-top:6px}
 .welcome .langs button{min-height:60px;border-radius:30px;border:0;font:700 20px "IBM Plex Sans Arabic",Inter,sans-serif;cursor:pointer;background:var(--acc);color:var(--on-acc)}
 .welcome .langs button+button{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font-family:Inter,sans-serif}
+.filters .wide{grid-column:1/-1}
+.filters .wide[hidden]{display:none}
+.filters #patc{font:600 18px "Inter Tight",sans-serif;letter-spacing:.12em;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;text-transform:uppercase}
+.filters .pnote{font-size:12px;color:var(--mute)}
 </style>
 </head><body>
 
@@ -199,6 +203,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 <input class="search" id="q" type="search" inputmode="tel" autocomplete="off">
 <div class="qhint" id="qhint" hidden><span id="qmsg"></span><button type="button" id="qalert" data-t="a_from"></button></div>
 <form class="filters" id="f" hidden>
+<label class="wide"><span data-t="pat"></span><select id="pat"><option value="" data-t="pat_any"></option><option value="custom" data-t="pat_custom"></option><option value="r3" data-t="pat_r3"></option><option value="r4" data-t="pat_r4"></option><option value="r5" data-t="pat_r5"></option><option value="r6" data-t="pat_r6"></option><option>XXXXXXX</option><option>XYYYYYY</option><option>XXXXXXY</option><option>XYXYXYX</option><option>X?X?X?X</option><option>?XYZYXW</option></select></label>
+<label class="wide" id="patcw" hidden><span data-t="pat_type"></span><input id="patc" autocomplete="off" autocapitalize="characters" maxlength="7" placeholder="XYXY???" dir="ltr"></label>
 <label><span data-t="lo"></span><input type="number" id="lo" step="500" min="0"></label>
 <label><span data-t="hi"></span><input type="number" id="hi" step="500" min="0"></label>
 <label><span data-t="seller"></span><select id="sel"></select></label>
@@ -259,13 +265,13 @@ en:{app:'UAE Numbers',fit:n=>n+' number'+(n===1?'':'s')+' in your budget',nofit:
  lo:'Budget from (AED)',hi:'Budget to (AED)',seller:'Seller',allsellers:'All sellers',carrier:'Carrier',any:'Any',etisalat:'Etisalat',du:'du',min:'Minimum score',hidesold:'Hide sold',hideask:'Hide ask-price',hidex:'Hide hidden digits',
  count:n=>n+' listing'+(n===1?'':'s'),ask:'Ask price',aed:'AED',sold:'Sold',inb:'In budget',isnew:'New',posted:d=>'Posted '+d,hidden:'Hidden digit',askseller:s=>'Ask '+s,
  msg:n=>'Hello, is the number '+n+' still available? What is the final price?',nofav:'No favorites yet. Tap ☆ on a number to save it.',nomatch:'No numbers match. Try turning off "In budget" or widening the filters.',
- tip:'Pay only after the number is in your name at an official Etisalat or du shop.',fav_add:'Add to favorites',fav_rm:'Remove from favorites',langbtn:'ع',langlbl:'العربية',th:{auto:'Theme: automatic',light:'Theme: light',dark:'Theme: dark'},refresh:'Refresh',loc:'en-GB',avail:n=>n+' number'+(n===1?'':'s')+' available',setbudget:'Set your budget',anyamt:'Any',settings:'Settings',language:'Language',appearance:'Appearance',t_auto:'Automatic',t_light:'Light',t_dark:'Dark',about:'About this app',devby:'Developed by',version:v=>'Version '+v,about1:'UAE Numbers gathers the memorable mobile numbers that UAE sellers post on Instagram, scores each one out of 10 and shows the prices in one place. The list is updated every evening.',about2:'Prices and availability come from the sellers and can change. The app does not sell numbers and is not linked to any seller, Etisalat or du.',alerts:'Alerts',alertsIntro:'Get a notification when a new number matches. The app checks a few times a day.',a_has:'Number has',a_max:'Max price (AED)',a_add:'Add alert',a_none:'No alerts yet.',a_any:'any price',a_upto:p=>'up to '+p+' AED',a_now:n=>n+' match now',a_show:'Show',a_del:'Delete alert',a_off:'Notifications are off for UAE Numbers. Turn them on in your phone settings to get alerts.',a_from:'🔔 Alert me',a_bad:'Type digits, * for any digit, or a date like 15/08/1990.',q_n:n=>n+' match'+(n===1?'':'es'),share:'Share',sh_title:'Memorable number for sale',sh_app:'UAE Numbers',sh_more:'More numbers in the UAE Numbers app',shareText:(n,p)=>n+' for '+p+'. Find more memorable UAE numbers in the UAE Numbers app: '},
+ tip:'Pay only after the number is in your name at an official Etisalat or du shop.',fav_add:'Add to favorites',fav_rm:'Remove from favorites',langbtn:'ع',langlbl:'العربية',th:{auto:'Theme: automatic',light:'Theme: light',dark:'Theme: dark'},refresh:'Refresh',loc:'en-GB',avail:n=>n+' number'+(n===1?'':'s')+' available',setbudget:'Set your budget',anyamt:'Any',settings:'Settings',language:'Language',appearance:'Appearance',t_auto:'Automatic',t_light:'Light',t_dark:'Dark',about:'About this app',devby:'Developed by',version:v=>'Version '+v,about1:'UAE Numbers gathers the memorable mobile numbers that UAE sellers post on Instagram, scores each one out of 10 and shows the prices in one place. The list is updated every evening.',about2:'Prices and availability come from the sellers and can change. The app does not sell numbers and is not linked to any seller, Etisalat or du.',pat:'Pattern (last 7 digits)',pat_any:'Any pattern',pat_custom:'Custom',pat_r3:'A digit repeated 3 times',pat_r4:'A digit repeated 4 times',pat_r5:'A digit repeated 5 times',pat_r6:'A digit repeated 6 times',pat_type:'Type 7 characters: X, Y, Z = different digits, ? = any digit',alerts:'Alerts',alertsIntro:'Get a notification when a new number matches. The app checks a few times a day.',a_has:'Number has',a_max:'Max price (AED)',a_add:'Add alert',a_none:'No alerts yet.',a_any:'any price',a_upto:p=>'up to '+p+' AED',a_now:n=>n+' match now',a_show:'Show',a_del:'Delete alert',a_off:'Notifications are off for UAE Numbers. Turn them on in your phone settings to get alerts.',a_from:'🔔 Alert me',a_bad:'Type digits, * for any digit, or a date like 15/08/1990.',q_n:n=>n+' match'+(n===1?'':'es'),share:'Share',sh_title:'Memorable number for sale',sh_app:'UAE Numbers',sh_more:'More numbers in the UAE Numbers app',shareText:(n,p)=>n+' for '+p+'. Find more memorable UAE numbers in the UAE Numbers app: '},
 ar:{app:'أرقام الإمارات',fit:n=>n+' '+(n===1?'رقم':n===2?'رقمان':n<=10?'أرقام':'رقماً')+' ضمن ميزانيتك',nofit:'لا توجد أرقام ضمن ميزانيتك',best:(n,p)=>'أفضل اختيار: <b>'+n+'</b> بسعر '+p+' درهم',upd:t=>'آخر تحديث '+t,loading:'جاري تحميل الأرقام…',offline:t=>t?'يعرض قائمة '+t+'.':'لا توجد قائمة محفوظة بعد.',err:'تعذر التحديث. تأكد من الإنترنت.',
  s_best:'الأنسب',s_score:'الأعلى',s_price:'السعر',s_new:'الأحدث',inbud:'الميزانية',favs:'المفضلة',filters:'الفلاتر',search:'777 أو 77*77 أو 15/08/1990',
  lo:'الميزانية من (درهم)',hi:'الميزانية إلى (درهم)',seller:'البائع',allsellers:'كل البائعين',carrier:'الشركة',any:'الكل',etisalat:'اتصالات',du:'دو',min:'أقل تقييم',hidesold:'إخفاء المباع',hideask:'إخفاء "السعر عند الطلب"',hidex:'إخفاء الأرقام المخفية',
  count:n=>n+' إعلان',ask:'السعر عند الطلب',aed:'درهم',sold:'مباع',inb:'ضمن الميزانية',isnew:'جديد',posted:d=>'نُشر '+d,hidden:'رقم مخفي',askseller:s=>'راسل '+s,
  msg:n=>'السلام عليكم، هل الرقم '+n+' متوفر؟ وكم السعر النهائي؟',nofav:'لا توجد مفضلة بعد. اضغط ☆ على أي رقم لحفظه.',nomatch:'لا توجد نتائج. جرّب إلغاء "ضمن الميزانية" أو توسيع الفلاتر.',
- tip:'لا تدفع إلا بعد نقل الرقم باسمك في فرع رسمي لاتصالات أو دو.',fav_add:'إضافة للمفضلة',fav_rm:'إزالة من المفضلة',langbtn:'EN',langlbl:'English',th:{auto:'المظهر: تلقائي',light:'المظهر: فاتح',dark:'المظهر: داكن'},refresh:'تحديث',loc:'ar-AE-u-nu-latn',avail:n=>n+' '+(n===1?'رقم متوفر':n===2?'رقمان متوفران':n<=10?'أرقام متوفرة':'رقماً متوفراً'),setbudget:'حدد ميزانيتك',anyamt:'أي مبلغ',settings:'الإعدادات',language:'اللغة',appearance:'المظهر',t_auto:'تلقائي',t_light:'فاتح',t_dark:'داكن',about:'عن التطبيق',devby:'تطوير',version:v=>'الإصدار '+v,about1:'يجمع تطبيق أرقام الإمارات الأرقام المميزة التي ينشرها البائعون في إنستغرام، ويقيّم كل رقم من 10، ويعرض الأسعار في مكان واحد. تتحدث القائمة كل مساء.',about2:'الأسعار والتوفر من البائعين وقد تتغير. التطبيق لا يبيع الأرقام وليس تابعاً لأي بائع أو لاتصالات أو دو.',alerts:'التنبيهات',alertsIntro:'يصلك إشعار عند ظهور رقم جديد مطابق. التطبيق يفحص عدة مرات في اليوم.',a_has:'الرقم يحتوي',a_max:'أعلى سعر (درهم)',a_add:'إضافة تنبيه',a_none:'لا توجد تنبيهات بعد.',a_any:'أي سعر',a_upto:p=>'حتى '+p+' درهم',a_now:n=>n+' مطابق الآن',a_show:'عرض',a_del:'حذف التنبيه',a_off:'الإشعارات مغلقة لتطبيق أرقام الإمارات. فعّلها من إعدادات الجوال حتى تصلك التنبيهات.',a_from:'🔔 نبّهني',a_bad:'اكتب أرقاماً، أو * لأي رقم، أو تاريخاً مثل 15/08/1990.',q_n:n=>n+' نتيجة',share:'مشاركة',sh_title:'رقم مميز للبيع',sh_app:'أرقام الإمارات',sh_more:'المزيد من الأرقام في تطبيق أرقام الإمارات',shareText:(n,p)=>n+' بسعر '+p+'. اكتشف المزيد من الأرقام المميزة في تطبيق أرقام الإمارات: '}};
+ tip:'لا تدفع إلا بعد نقل الرقم باسمك في فرع رسمي لاتصالات أو دو.',fav_add:'إضافة للمفضلة',fav_rm:'إزالة من المفضلة',langbtn:'EN',langlbl:'English',th:{auto:'المظهر: تلقائي',light:'المظهر: فاتح',dark:'المظهر: داكن'},refresh:'تحديث',loc:'ar-AE-u-nu-latn',avail:n=>n+' '+(n===1?'رقم متوفر':n===2?'رقمان متوفران':n<=10?'أرقام متوفرة':'رقماً متوفراً'),setbudget:'حدد ميزانيتك',anyamt:'أي مبلغ',settings:'الإعدادات',language:'اللغة',appearance:'المظهر',t_auto:'تلقائي',t_light:'فاتح',t_dark:'داكن',about:'عن التطبيق',devby:'تطوير',version:v=>'الإصدار '+v,about1:'يجمع تطبيق أرقام الإمارات الأرقام المميزة التي ينشرها البائعون في إنستغرام، ويقيّم كل رقم من 10، ويعرض الأسعار في مكان واحد. تتحدث القائمة كل مساء.',about2:'الأسعار والتوفر من البائعين وقد تتغير. التطبيق لا يبيع الأرقام وليس تابعاً لأي بائع أو لاتصالات أو دو.',pat:'النمط (آخر 7 أرقام)',pat_any:'أي نمط',pat_custom:'مخصص',pat_r3:'رقم مكرر 3 مرات',pat_r4:'رقم مكرر 4 مرات',pat_r5:'رقم مكرر 5 مرات',pat_r6:'رقم مكرر 6 مرات',pat_type:'اكتب 7 خانات: X و Y و Z أرقام مختلفة، و ? أي رقم',alerts:'التنبيهات',alertsIntro:'يصلك إشعار عند ظهور رقم جديد مطابق. التطبيق يفحص عدة مرات في اليوم.',a_has:'الرقم يحتوي',a_max:'أعلى سعر (درهم)',a_add:'إضافة تنبيه',a_none:'لا توجد تنبيهات بعد.',a_any:'أي سعر',a_upto:p=>'حتى '+p+' درهم',a_now:n=>n+' مطابق الآن',a_show:'عرض',a_del:'حذف التنبيه',a_off:'الإشعارات مغلقة لتطبيق أرقام الإمارات. فعّلها من إعدادات الجوال حتى تصلك التنبيهات.',a_from:'🔔 نبّهني',a_bad:'اكتب أرقاماً، أو * لأي رقم، أو تاريخاً مثل 15/08/1990.',q_n:n=>n+' نتيجة',share:'مشاركة',sh_title:'رقم مميز للبيع',sh_app:'أرقام الإمارات',sh_more:'المزيد من الأرقام في تطبيق أرقام الإمارات',shareText:(n,p)=>n+' بسعر '+p+'. اكتشف المزيد من الأرقام المميزة في تطبيق أرقام الإمارات: '}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'':Number(n).toLocaleString('en-US');
@@ -288,6 +294,18 @@ function compilePattern(input){
   else{const L=ch.toUpperCase();if(g[L])out+='\\'+g[L];else{if(n>=9)return null;n++;g[L]=n;out+=(n>1?'(?!'+Array.from({length:n-1},(_,i)=>'\\'+(i+1)).join('|')+')':'')+'([0-9])'}}
  }
  return out?{re:out,label:s}:null;
+}
+// Templates on the last 7 digits: same letter = same digit, different letters = different digits, ? or * = any digit.
+function compileTemplate(t){
+ t=String(t||'').toUpperCase().replace(/\s+/g,'');if(!t||t.length>7||!/^[A-Z?*#]+$/.test(t))return null;
+ const m={},L='ABCDEFGHI';let n=0,o='';
+ for(const ch of t){if(/[?*#]/.test(ch)){o+='*';continue}if(!(ch in m)){if(n>=9)return null;m[ch]=L[n++]}o+=m[ch]}
+ const p=compilePattern(o);return p?{re:'^'+p.re+'$',len:t.length}:null;
+}
+function patTest(r,pt){
+ if(!pt)return true;const d7=digitsOf(r.number).slice(-7);
+ if(pt.rep){const c={};for(const ch of d7)if(/\d/.test(ch))c[ch]=(c[ch]||0)+1;return Math.max(0,...Object.values(c))===pt.rep}
+ return pt.len===7?RX(pt.re).test(d7):RX(pt.re.slice(1,-1)).test(d7);
 }
 const reCache={};const RX=re=>reCache[re]||(reCache[re]=new RegExp(re));
 const matchAt=(r,p)=>p?RX(p.re).exec(digitsOf(r.number)):null;
@@ -332,7 +350,8 @@ function setup(){
  $('sel').innerHTML='<option value="">'+esc(T().allsellers)+'</option>'+sellers.map(s=>'<option>'+esc(s)+'</option>').join('');
  if(sellers.includes(cur))$('sel').value=cur;
 }
-const st=()=>({has:(+$('lo').value>0)||(+$('hi').value>0),lo:+$('lo').value||0,hi:+$('hi').value||1e9,sel:$('sel').value,car:$('car').value,min:+$('min').value,hidesold:$('hidesold').checked,hideask:$('hideask').checked,hidex:$('hidex').checked,q:compilePattern($('q').value)});
+const curPat=()=>{const v=$('pat').value;if(!v)return null;if(/^r\d$/.test(v))return {rep:+v[1]};return compileTemplate(v==='custom'?$('patc').value:v)};
+const st=()=>({pt:curPat(),has:(+$('lo').value>0)||(+$('hi').value>0),lo:+$('lo').value||0,hi:+$('hi').value||1e9,sel:$('sel').value,car:$('car').value,min:+$('min').value,hidesold:$('hidesold').checked,hideask:$('hideask').checked,hidex:$('hidex').checked,q:compilePattern($('q').value)});
 const inR=(r,s)=>s.has&&r.price!=null&&r.price>=s.lo&&r.price<=s.hi&&r.status==='Available';
 const waIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
 function card(r,s){
@@ -356,7 +375,7 @@ function render(){
  $('best').innerHTML=best?t.best(esc(best.number),fmt(best.price)):'';
  $('setb').hidden=s.has||!D.length;$('inbud').hidden=!s.has;
  $('favn').textContent=fav.size||'';$('favn').hidden=!fav.size;
- let rows=D.filter(r=>(!onlyIn||!s.has||onlyFav||inR(r,s))&&(!onlyFav||fav.has(key(r)))&&(!s.sel||r.seller===s.sel)&&(!s.car||r.carrier===s.car)&&r.score>=s.min&&(!s.hidesold||r.status!=='Sold'||onlyFav)&&(!s.hideask||r.status!=='Ask price')&&(!s.hidex||!r.hidden)&&(!s.q||matchAt(r,s.q)));
+ let rows=D.filter(r=>(!onlyIn||!s.has||onlyFav||inR(r,s))&&(!onlyFav||fav.has(key(r)))&&(!s.sel||r.seller===s.sel)&&(!s.car||r.carrier===s.car)&&r.score>=s.min&&(!s.hidesold||r.status!=='Sold'||onlyFav)&&(!s.hideask||r.status!=='Ask price')&&(!s.hidex||!r.hidden)&&patTest(r,s.pt)&&(!s.q||matchAt(r,s.q)));
  const P=r=>r.price==null?Infinity:r.price;
  const cmp={best:(a,b)=>(inR(b,s)-inR(a,s))||b.score-a.score||P(a)-P(b),score:(a,b)=>b.score-a.score||P(a)-P(b),price:(a,b)=>priceDir>0?(P(a)-P(b)||b.score-a.score):((b.price||0)-(a.price||0)||b.score-a.score),new:(a,b)=>(b.posted_iso||'').localeCompare(a.posted_iso||'')||b.score-a.score,seller:(a,b)=>a.seller.localeCompare(b.seller)||b.score-a.score}[sortBy];
  rows.sort(cmp);
@@ -408,7 +427,7 @@ $('sorts').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(
 $('inbud').addEventListener('click',()=>{onlyIn=!onlyIn;$('inbud').setAttribute('aria-pressed',onlyIn);render()});
 $('favs').addEventListener('click',()=>{onlyFav=!onlyFav;$('favs').setAttribute('aria-pressed',onlyFav);render()});
 $('more').addEventListener('click',()=>{const f=$('f');f.hidden=!f.hidden;$('more').setAttribute('aria-expanded',!f.hidden)});
-$('f').addEventListener('input',render);$('f').addEventListener('submit',e=>e.preventDefault());
+$('f').addEventListener('input',e=>{$('patcw').hidden=$('pat').value!=='custom';render()});$('f').addEventListener('submit',e=>e.preventDefault());
 $('q').addEventListener('input',render);
 $('grid').addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;const k=b.dataset.k;fav.has(k)?fav.delete(k):fav.add(k);saveFavs();render()});
 $('reload').addEventListener('click',()=>window.refresh(false));
