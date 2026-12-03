@@ -196,7 +196,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 <button class="tile" id="favs" aria-pressed="false"><i><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg></i><b class="bdg" id="favn" hidden></b><span data-t="favs"></span></button>
 <button class="tile" id="more" aria-expanded="false"><i><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></i><span data-t="filters"></span></button>
 </div>
-<input class="search" id="q" type="search" inputmode="numeric" autocomplete="off">
+<input class="search" id="q" type="search" inputmode="tel" autocomplete="off">
 <div class="qhint" id="qhint" hidden><span id="qmsg"></span><button type="button" id="qalert" data-t="a_from"></button></div>
 <form class="filters" id="f" hidden>
 <label><span data-t="lo"></span><input type="number" id="lo" step="500" min="0"></label>
@@ -220,7 +220,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 <p class="intro" data-t="alertsIntro"></p>
 <p class="warn" id="aoff" data-t="a_off" hidden></p>
 <form class="af" id="af">
-<label><span data-t="a_has"></span><input id="aq" inputmode="numeric" autocomplete="off" placeholder="777"></label>
+<label><span data-t="a_has"></span><input id="aq" inputmode="tel" autocomplete="off" placeholder="777"></label>
 <label><span data-t="a_max"></span><input id="amax" type="number" min="0" step="500" inputmode="numeric"></label>
 <button class="btn" type="submit" data-t="a_add"></button>
 </form>
@@ -280,11 +280,11 @@ function compilePattern(input){
   if(+d<1||+d>31||+m<1||+m>12)return null;
   const alts=[];if(y){alts.push(d+m+y);if(y.length===4)alts.push(d+m+y.slice(2))}alts.push(d+m);if(y.length===4)alts.push(y);
   return {re:'(?:'+[...new Set(alts)].join('|')+')',label:s};}
- const c=s.replace(/\s+/g,'');if(!/^[0-9A-Za-z*?.]+$/.test(c))return null;
+ const c=s.replace(/\s+/g,'');if(!/^[0-9A-Za-z*?.#]+$/.test(c))return null;
  const g={};let n=0,out='';
  for(const ch of c){
   if(/[0-9]/.test(ch))out+=ch;
-  else if(/[xX*?.]/.test(ch))out+='[0-9]';
+  else if(/[xX*?.#]/.test(ch))out+='[0-9]';
   else{const L=ch.toUpperCase();if(g[L])out+='\\'+g[L];else{if(n>=9)return null;n++;g[L]=n;out+=(n>1?'(?!'+Array.from({length:n-1},(_,i)=>'\\'+(i+1)).join('|')+')':'')+'([0-9])'}}
  }
  return out?{re:out,label:s}:null;
