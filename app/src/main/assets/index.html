@@ -193,6 +193,19 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 .vnote{color:var(--mute);font-size:12px;line-height:1.6;margin-top:12px}
 .appbar h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 @media (max-width:380px){.appbar{gap:6px}.appbar .ib{width:40px;height:40px}.appbar h1{font-size:20px}}
+.updb{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:20px;padding:12px 14px;margin:10px 0;box-shadow:0 1px 2px rgb(0 0 0/.05);animation:fadeUp .35s ease both}
+.updb[hidden],.updf[hidden]{display:none}
+.updb i{flex:none;width:40px;height:40px;border-radius:20px;background:var(--acc);display:grid;place-items:center}
+.updb i svg,.updf svg{width:20px;height:20px;fill:none;stroke:var(--on-acc);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.updb div{flex:1;min-width:0}.updb b{display:block;font-size:15px}.updb small{color:var(--mute);font-size:12.5px}
+.updb .go{border:0;border-radius:14px;background:var(--acc);color:var(--on-acc);font:700 14px "IBM Plex Sans Arabic",Inter,sans-serif;padding:9px 14px;cursor:pointer}
+.updb .x{border:0;background:none;color:var(--mute);font-size:22px;padding:4px 6px;cursor:pointer}
+.updf{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px;text-align:center}
+.updf img{width:110px;height:110px;border-radius:26px;box-shadow:0 8px 24px rgb(0 0 0/.12);margin-bottom:16px}
+.updf h2{margin:0;font:800 24px/1.3 "IBM Plex Sans Arabic","Inter Tight",sans-serif}
+.updf p{margin:6px 0 10px;color:var(--mute);font-size:15px;line-height:1.7;max-width:320px}
+.updf .v{font-size:13px;color:var(--mute);background:var(--soft);padding:5px 12px;border-radius:10px}
+.updf .go{margin-top:18px;width:100%;max-width:340px;min-height:56px;border:0;border-radius:28px;background:var(--acc);color:var(--on-acc);font:700 18px "IBM Plex Sans Arabic",Inter,sans-serif;cursor:pointer}
 /* motion */
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -222,6 +235,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 </style>
 </head><body>
 
+<div class="updf" id="updf" hidden><img id="ulogo" alt=""><h2 data-t="u_req"></h2><p data-t="u_reqd"></p><span class="v" id="uver"></span><button class="go" type="button" data-upd data-t="u_now"></button></div>
 <div class="splash" id="splash"><img id="slogo" alt=""></div>
 <div class="welcome" id="welcome" hidden>
 <img id="wlogo" alt="">
@@ -270,6 +284,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 </div></div>
 
 <main class="pad"><div class="wrap">
+<div class="updb" id="updb" hidden><i><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></i><div><b data-t="u_new"></b><small data-t="u_newd"></small></div><button class="go" type="button" data-upd data-t="u_go"></button><button class="x" type="button" id="updx" aria-label="close">×</button></div>
 <p class="count" id="count"></p>
 <div class="grid" id="grid"></div>
 </div></main>
@@ -376,6 +391,8 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 let lang=store.get('lang',null)||((navigator.language||'').startsWith('ar')?'ar':'en');
 let theme=store.get('theme','auto');
 const T=()=>L[lang];
+Object.assign(L.en,{u_new:'New update available',u_newd:'New features and improvements',u_go:'Update',u_req:'Please update the app',u_reqd:'This version is no longer supported. Update to keep seeing the latest numbers and prices.',u_now:'Update now',u_ver:(a,b)=>'Your version '+a+' · New '+b});
+Object.assign(L.ar,{u_new:'تحديث جديد متوفر',u_newd:'ميزات وتحسينات جديدة',u_go:'تحديث',u_req:'يلزم تحديث التطبيق',u_reqd:'هذه النسخة قديمة ولم تعد مدعومة. حدّث التطبيق لتستمر في رؤية الأرقام والأسعار الجديدة.',u_now:'تحديث الآن',u_ver:(a,b)=>'نسختك '+a+' · الجديدة '+b});
 Object.assign(L.en,{v_title:'Number valuation',v_intro:'Type a UAE mobile number to get an estimated market price.',v_go:'Estimate',v_bad:'Type a full number like 050 1234567.',v_est:'Estimated price',v_range:(a,b)=>a+' – '+b+' AED',v_hi:'Good match with the market',v_lo:'Few similar numbers, rough estimate',v_sim:'Similar numbers on the market',v_note:()=>'Estimate based on current market prices. Sellers set the real price, so use it as a guide only.',v_aed:'AED',
  f_run:n=>'Run of '+n,f_mx:n=>n+' of the same digit',f_seq:n=>'Sequence of '+n,f_blk:'Repeating block',f_pal:'Mirror number',f_alt:'Alternating digits',f_7:n=>n+' sevens',f_000:'Ends in 000',f_4:'Ends in four same digits',f_pre:p=>'Prefix '+p,f_mix:'Mixed digits',f_few:n=>'Only '+n+' different digits'});
 Object.assign(L.ar,{v_title:'تقييم رقم',v_intro:'اكتب رقم موبايل إماراتي واحصل على سعر تقديري حسب أسعار السوق.',v_go:'قيّم',v_bad:'اكتب الرقم كامل مثل 050 1234567.',v_est:'السعر التقديري',v_range:(a,b)=>'بين '+a+' و '+b+' درهم',v_hi:'تطابق جيد مع السوق',v_lo:'أرقام مشابهة قليلة، التقدير تقريبي',v_sim:'أرقام مشابهة في السوق',v_note:()=>'التقدير مبني على أسعار السوق الحالية. السعر الفعلي يحدده البائع، فاستخدمه كمرجع فقط.',v_aed:'درهم',
@@ -525,7 +542,7 @@ window.refresh=async function(auto){
 };
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 function shut(el){if(el.hidden||el.classList.contains('closing'))return;if(RM.matches){el.hidden=true;return}el.classList.add('closing');setTimeout(()=>{el.hidden=true;el.classList.remove('closing')},200)}
-window.goBack=()=>{for(const id of ['aboutsh','settings','alertsh','valsh'])if(!$(id).hidden){shut($(id));return true}const f=$('f');if(!f.hidden){shut(f);$('more').setAttribute('aria-expanded',false);return true}return false};
+window.goBack=()=>{if(!$('updf').hidden)return false;for(const id of ['aboutsh','settings','alertsh','valsh'])if(!$(id).hidden){shut($(id));return true}const f=$('f');if(!f.hidden){shut(f);$('more').setAttribute('aria-expanded',false);return true}return false};
 const openF=()=>{const f=$('f');f.hidden=false;$('more').setAttribute('aria-expanded',true);$('lo').focus()};
 $('setb').addEventListener('click',openF);
 const bud=store.get('budget',null);if(bud){$('lo').value=bud.lo||'';$('hi').value=bud.hi||''}
@@ -556,6 +573,19 @@ function renderAlerts(){
 }
 function openAlerts(q){$('settings').hidden=true;$('aboutsh').hidden=true;$('aerr').textContent='';if(q!=null)$('aq').value=q;$('alertsh').hidden=false;renderAlerts()}
 $('bell').addEventListener('click',()=>openAlerts());
+// Update prompts: data/app.json {"android":{"latest":"1.N","min":"1.N"},"ios":{...}}; optional banner when behind latest, blocking screen when below min.
+const APPCFG_URL="https://raw.githubusercontent.com/UAEmirates/uae-numbers-app/main/data/app.json";
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+let updLatest='';
+async function checkUpdate(){let cur='';try{cur=window.NativeUI&&NativeUI.version?NativeUI.version():''}catch(e){}if(!cur)return;
+ try{const r=await fetch(APPCFG_URL+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const c=((await r.json())||{})[IOS?'ios':'android']||{};
+  if(c.min&&vcmp(cur,c.min)<0){$('ulogo').src=logoImg?logoImg.src:'';$('uver').textContent=T().u_ver(cur,c.latest||c.min);$('updf').hidden=false;return}
+  $('updf').hidden=true;updLatest=c.latest||'';$('updb').hidden=!(updLatest&&vcmp(cur,updLatest)<0&&store.get('updSkip','')!==updLatest)}catch(e){}}
+function openStore(){const u=IOS?(window.__appLink||''):'https://play.google.com/store/apps/details?id=ae.numbers.app';if(u)location.href=u}
+document.addEventListener('click',e=>{if(e.target.closest('[data-upd]'))openStore()});
+$('updx').addEventListener('click',()=>{store.set('updSkip',updLatest);$('updb').hidden=true});
+checkUpdate();
 $('valb').addEventListener('click',()=>{$('valsh').hidden=false;$('verr').textContent=''});
 $('vf').addEventListener('submit',e=>{e.preventDefault();valuate($('vq').value)});
 $('qalert').addEventListener('click',()=>{$('amax').value=+$('hi').value||'';openAlerts($('q').value.trim())});
