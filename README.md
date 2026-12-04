@@ -1,6 +1,6 @@
 # UAE Numbers
 
-Android app that lists memorable UAE mobile numbers from Instagram sellers, scored and filtered for a 10,000–15,000 AED budget.
+Android app that lists memorable UAE mobile numbers from sellers, scored and easy to filter.
 
 - **Install / update:** download [UAE-Numbers.apk](https://github.com/UAEmirates/uae-numbers-app/releases/latest/download/UAE-Numbers.apk) on the phone and open it.
 - **Data:** the app reads `data/numbers.json` from this repository each time it opens. Updating that file updates every phone; no new APK is needed.
