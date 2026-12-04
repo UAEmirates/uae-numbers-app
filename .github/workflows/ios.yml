@@ -74,7 +74,7 @@ jobs:
           printf '%s' "$ASC_KEY_P8" > "$KEY"
           xcodebuild -project UAENumbers.xcodeproj -scheme UAENumbers -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/UAENumbers.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            DEVELOPMENT_TEAM="$TEAM_ID" MARKETING_VERSION="1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" archive | tail -40
           test ${PIPESTATUS[0]} -eq 0
