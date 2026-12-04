@@ -18,21 +18,12 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        // Google Play upload key: only present in CI when building the Play bundle (secrets UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD).
-        create("upload") {
-            val ks = System.getenv("UPLOAD_KEYSTORE_FILE")
-            if (ks != null) {
-                storeFile = file(ks)
-                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
-                keyAlias = "upload"
-                keyPassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
-            }
-        }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (System.getenv("UPLOAD_KEYSTORE_FILE") != null) signingConfigs.getByName("upload") else signingConfigs.getByName("debug")
+            // The Play bundle is built unsigned (UNSIGNED_BUNDLE=1) and signed with the private upload key outside the public repo.
+            signingConfig = if (System.getenv("UNSIGNED_BUNDLE") != null) null else signingConfigs.getByName("debug")
         }
     }
     compileOptions {

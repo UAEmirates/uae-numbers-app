@@ -28,22 +28,17 @@ jobs:
         with:
           name: UAE-Numbers-apk
           path: UAE-Numbers.apk
-      # Google Play bundle: signed with the private upload key from the repo secrets.
-      - name: Build Play bundle
-        env:
-          UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
-          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+      # Google Play bundle: built unsigned; it is signed with the private upload key outside this public repo.
+      - name: Build Play bundle (unsigned)
         run: |
-          if [ -z "$UPLOAD_KEYSTORE_B64" ]; then echo "No upload key secret yet, skipping the Play bundle"; exit 0; fi
-          echo "$UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-          UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" gradle --no-daemon bundleRelease
-          cp app/build/outputs/bundle/release/app-release.aab UAE-Numbers.aab
-          rm -f "$RUNNER_TEMP/upload.jks"
-      - uses: actions/upload-artifact@v4
-        if: hashFiles('UAE-Numbers.aab') != ''
-        with:
-          name: UAE-Numbers-play-bundle
-          path: UAE-Numbers.aab
+          UNSIGNED_BUNDLE=1 gradle --no-daemon bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab UAE-Numbers-unsigned.aab
+      - name: Publish unsigned bundle to the "play-bundle" pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view play-bundle >/dev/null 2>&1 || gh release create play-bundle --prerelease --target "$GITHUB_SHA" --title "Play bundle (unsigned, for signing)" --notes "Unsigned Android App Bundle. Not for installing; it is signed with the upload key before going to Google Play."
+          gh release upload play-bundle UAE-Numbers-unsigned.aab --clobber
       - name: Publish APK to the "latest" release
         if: github.ref == 'refs/heads/main'
         env:
