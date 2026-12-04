@@ -4,7 +4,7 @@ _Last updated: 4 December 2026_
 
 **English**
 
-UAE Numbers ("the app") is developed by UAEmirates. The app does not collect, store or share any personal data.
+UAE Numbers ("the app") is developed by Dune Studio. The app does not collect, store or share any personal data.
 
 - **No account, no sign-up.** The app works without any login.
 - **No tracking.** The app contains no analytics, advertising or tracking SDKs.
@@ -20,7 +20,7 @@ Questions: use the contact email shown on the app's Google Play page.
 
 **العربية**
 
-تطبيق "أرقام الإمارات" من تطوير UAEmirates. التطبيق لا يجمع ولا يحفظ ولا يشارك أي بيانات شخصية.
+تطبيق "أرقام الإمارات" من تطوير Dune Studio. التطبيق لا يجمع ولا يحفظ ولا يشارك أي بيانات شخصية.
 
 - **بدون حساب أو تسجيل.** التطبيق يعمل بدون تسجيل دخول.
 - **بدون تتبّع.** لا يحتوي التطبيق على أي أدوات تحليل أو إعلانات أو تتبّع.
