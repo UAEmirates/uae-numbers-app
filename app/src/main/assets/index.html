@@ -47,7 +47,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 :root[dir=rtl] .card.in{box-shadow:inset -4px 0 0 var(--acc)}
 .card.sold{opacity:.6}
 .top{display:flex;justify-content:space-between;align-items:start;gap:8px}
-.num{font:800 28px/1.1 "Inter Tight",sans-serif;letter-spacing:.01em;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+.card{container-type:inline-size}
+.num{font:800 28px/1.1 "Inter Tight",sans-serif;font-size:min(28px,9.5cqi);letter-spacing:.01em;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 .star{flex:none;width:44px;height:44px;margin:-8px -8px 0 0;border:0;background:none;cursor:pointer;color:var(--mute);font-size:24px;line-height:1}
 :root[dir=rtl] .star{margin:-8px 0 0 -8px}
 .star[aria-pressed=true]{color:var(--star)}
