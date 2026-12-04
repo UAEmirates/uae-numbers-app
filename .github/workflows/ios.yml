@@ -14,13 +14,18 @@ jobs:
   # Always: build for the simulator (no Apple account needed) and take screenshots.
   simulator:
     runs-on: macos-26
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
-      - name: Xcode version
-        run: xcodebuild -version
+      - name: Use the newest Xcode on the runner
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"; xcodebuild -version
       - name: Generate the Xcode project
         run: brew install xcodegen && xcodegen
       - name: Build for the simulator
@@ -35,6 +40,12 @@ jobs:
         with:
           name: iphone-screenshots
           path: ios/shots/
+      - name: Keep the screenshots on the ios-screenshots branch
+        run: |
+          cd shots
+          git init -q -b ios-screenshots && git add . 
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshots from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ios-screenshots
 
   # When run by hand with the Apple secrets set: sign, archive and send to TestFlight.
   testflight:
