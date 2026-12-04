@@ -191,6 +191,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 .vsim .row{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:14px;padding:10px 14px;margin-bottom:6px;font-size:14px}
 .vsim .row b{font:700 16px "Inter Tight",sans-serif}
 .vnote{color:var(--mute);font-size:12px;line-height:1.6;margin-top:12px}
+.appbar h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:380px){.appbar{gap:6px}.appbar .ib{width:40px;height:40px}.appbar h1{font-size:20px}}
 /* motion */
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
