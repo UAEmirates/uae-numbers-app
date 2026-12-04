@@ -306,7 +306,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'':Number(n).toLocaleString('en-US');
 const key=r=>r.seller+'|'+r.number;
-const APK_URL='https://github.com/UAEmirates/uae-numbers-app/releases/latest/download/UAE-Numbers.apk';
+const APK_URL=window.__appLink??'https://github.com/UAEmirates/uae-numbers-app/releases/latest/download/UAE-Numbers.apk';
 const digitsOf=n=>String(n).replace(/[^0-9Xx]/g,'').toLowerCase(); // hidden digits stay as x so they never match
 // Pattern search: digits; * x ? . = any digit; letters = repeated digits (AABB).
 function compilePattern(input){
