@@ -2,11 +2,11 @@ plugins { id("com.android.application") }
 
 android {
     namespace = "ae.numbers.app"
-    compileSdk = 34
+    compileSdk = 36
     defaultConfig {
         applicationId = "ae.numbers.app"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
@@ -18,20 +18,21 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        create("release") {
-            val ks = System.getenv("KEYSTORE_FILE")
+        // Google Play upload key: only present in CI when building the Play bundle (secrets UPLOAD_KEYSTORE_B64 / UPLOAD_KEYSTORE_PASSWORD).
+        create("upload") {
+            val ks = System.getenv("UPLOAD_KEYSTORE_FILE")
             if (ks != null) {
                 storeFile = file(ks)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = "numbers"
-                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
             }
         }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            signingConfig = if (System.getenv("UPLOAD_KEYSTORE_FILE") != null) signingConfigs.getByName("upload") else signingConfigs.getByName("debug")
         }
     }
     compileOptions {

@@ -3,7 +3,12 @@ package ae.numbers.app;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.JavascriptInterface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -29,6 +34,7 @@ public class MainActivity extends Activity {
     // The page runs on this made-up https origin so its local storage (favorites, last data) persists.
     private static final String BASE = "https://uae-numbers.local/";
     private WebView web;
+    private FrameLayout root;
     private boolean loaded = false;
     private String pendingSearch = null;
 
@@ -36,7 +42,25 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        setContentView(web);
+        root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Draw behind the status and navigation bars (required on Android 15+) and keep the page clear of them and of the keyboard.
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets b = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(b.left, b.top, b.right, b.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Back gesture: close an open panel in the page first, otherwise leave the app.
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () ->
+                    web.evaluateJavascript("window.goBack?window.goBack():false", v -> {
+                        if (!"true".equals(v)) moveTaskToBack(true);
+                    }));
+        }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -156,9 +180,16 @@ public class MainActivity extends Activity {
         public void setBars(String cssColor, boolean dark) {
             runOnUiThread(() -> {
                 int c = parse(cssColor, dark ? Color.BLACK : Color.WHITE);
+                root.setBackgroundColor(c);
+                getWindow().getDecorView().setBackgroundColor(c);
+                if (Build.VERSION.SDK_INT >= 30) {
+                    int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    WindowInsetsController wic = getWindow().getInsetsController();
+                    if (wic != null) wic.setSystemBarsAppearance(dark ? 0 : light, light);
+                    return;
+                }
                 getWindow().setStatusBarColor(c);
                 getWindow().setNavigationBarColor(c);
-                getWindow().getDecorView().setBackgroundColor(c);
                 int f = getWindow().getDecorView().getSystemUiVisibility();
                 int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
                 getWindow().getDecorView().setSystemUiVisibility(dark ? (f & ~light) : (f | light));
