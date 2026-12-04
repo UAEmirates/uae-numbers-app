@@ -21,12 +21,12 @@ for want in "iPhone 17 Pro" "Duo"; do
   xcrun simctl bootstatus "$id" -b
   xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 || true
   xcrun simctl install "$id" "$APP"
-  for combo in "en light" "ar light" "en dark"; do
+  for combo in "en light" "ar light" "en dark" "ar light valb"; do
     set -- $combo
     xcrun simctl terminate "$id" com.dunestudio.uaenumbers 2>/dev/null || true
-    xcrun simctl launch "$id" com.dunestudio.uaenumbers -previewLang "$1" -previewTheme "$2"
+    xcrun simctl launch "$id" com.dunestudio.uaenumbers -previewLang "$1" -previewTheme "$2" ${3:+-previewClick "$3"}
     sleep 15
-    xcrun simctl io "$id" screenshot "shots/$name-$1-$2.png"
+    xcrun simctl io "$id" screenshot "shots/$name-$1-$2${3:+-$3}.png"
   done
   xcrun simctl shutdown "$id" || true
 done

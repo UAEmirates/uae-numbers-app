@@ -66,6 +66,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 preview += "try{localStorage.setItem('\(key)',JSON.stringify(\(jsString(v))))}catch(e){}"
             }
         }
+        if let id = UserDefaults.standard.string(forKey: "previewClick") {
+            preview += "addEventListener('load',()=>setTimeout(()=>{const b=document.getElementById(\(jsString(id)));b&&b.click()},4000));"
+        }
         return """
         (function(){
           \(preview)
