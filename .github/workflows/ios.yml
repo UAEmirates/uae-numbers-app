@@ -49,7 +49,7 @@ jobs:
 
   # When run by hand with the Apple secrets set: sign, archive and send to TestFlight.
   testflight:
-    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    if: (github.event_name == 'workflow_dispatch' && inputs.testflight) || contains(github.event.head_commit.message, '[testflight]')
     runs-on: macos-26
     env:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
