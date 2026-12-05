@@ -68,7 +68,7 @@ jobs:
           done
       - name: Generate the Xcode project
         run: brew install xcodegen && xcodegen
-      - name: Archive (signed by Xcode with the App Store Connect key)
+      - name: Archive (unsigned; the export step signs it for the App Store, so no test device is needed)
         run: |
           mkdir -p "$RUNNER_TEMP/keys"; KEY="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
           # Accept the .p8 as pasted: with or without the BEGIN/END lines, Windows line ends, spaces, or base64 of the whole file.
@@ -90,8 +90,7 @@ jobs:
           xcodebuild -project UAENumbers.xcodeproj -scheme UAENumbers -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/UAENumbers.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM_ID" MARKETING_VERSION="1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" archive | tail -40
+            CODE_SIGNING_ALLOWED=NO archive | tail -40
           test ${PIPESTATUS[0]} -eq 0
       - name: Upload to TestFlight
         run: |
