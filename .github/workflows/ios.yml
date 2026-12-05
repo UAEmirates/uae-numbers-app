@@ -71,7 +71,22 @@ jobs:
       - name: Archive (signed by Xcode with the App Store Connect key)
         run: |
           mkdir -p "$RUNNER_TEMP/keys"; KEY="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-          printf '%s' "$ASC_KEY_P8" > "$KEY"
+          # Accept the .p8 as pasted: with or without the BEGIN/END lines, Windows line ends, spaces, or base64 of the whole file.
+          printf '%s' "$ASC_KEY_P8" | python3 -c '
+          import sys, re, base64
+          t = sys.stdin.read().replace("\\n", "\n").strip()
+          if "BEGIN" not in t:
+              try:
+                  d = base64.b64decode(re.sub(r"\s", "", t)).decode()
+                  if "BEGIN" in d: t = d
+              except Exception: pass
+          body = re.sub(r"-----[^-]+-----", "", t)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          print("-----BEGIN PRIVATE KEY-----")
+          for i in range(0, len(body), 64): print(body[i:i+64])
+          print("-----END PRIVATE KEY-----")
+          print("key body length:", len(body), file=sys.stderr)
+          ' > "$KEY"
           xcodebuild -project UAENumbers.xcodeproj -scheme UAENumbers -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/UAENumbers.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM_ID" MARKETING_VERSION="1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
