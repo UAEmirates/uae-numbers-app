@@ -233,6 +233,48 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 .splash img{width:120px;height:120px;border-radius:28px;box-shadow:0 8px 24px rgb(0 0 0/.12);animation:logoIn .4s cubic-bezier(.2,.8,.2,1) both}
 .splash.out{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* v6: bottom tabs, chip row, count row, tab pages */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:8px max(4px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px))}
+.tabbar button{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--mute);font:600 12px/1.2 Inter,"IBM Plex Sans Arabic",sans-serif;cursor:pointer;padding:0}
+.tabbar i{position:relative;width:56px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .15s}
+.tabbar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button.on{color:var(--ink)}.tabbar button.on i{background:var(--hero)}
+.tabbar .bdg{position:absolute;top:-4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:var(--bg);font:700 10px/18px Inter,sans-serif}
+:root[dir=rtl] .tabbar .bdg{left:auto;right:calc(50% + 6px)}
+.tabbar .bdg[hidden],.tabbar .dot[hidden]{display:none}
+.tabbar .dot{position:absolute;top:2px;right:14px;width:8px;height:8px;border-radius:4px;background:var(--acc)}
+:root{--tabh:calc(66px + env(safe-area-inset-bottom,0px))}
+.grid{padding-bottom:calc(var(--tabh) + 20px)}
+.search{margin-top:0}
+.qerr{color:var(--red);font-size:13px;margin:6px 2px 0}.qerr[hidden]{display:none}
+.tiles.chips{gap:8px;padding:10px 0 4px}
+.chip2{flex:none!important;flex-direction:row!important;gap:6px!important;height:38px;padding:0 14px!important;border-radius:19px;background:var(--card)!important;box-shadow:0 1px 2px rgb(0 0 0/.05);font:600 14px Inter,"IBM Plex Sans Arabic",sans-serif!important;min-width:0}
+.chip2[hidden]{display:none!important}
+.chip2 i{width:auto!important;height:auto!important;background:none!important;box-shadow:none!important;border-radius:0}
+.chip2 svg{width:17px;height:17px}
+.chip2 span{color:var(--ink)!important}
+.chip2 em{font-style:normal;color:var(--mute);font-size:12px}
+.chip2[aria-pressed=true],.chip2[aria-expanded=true]{background:var(--acc)!important}
+.chip2[aria-pressed=true],.chip2[aria-pressed=true] span,.chip2[aria-expanded=true],.chip2[aria-expanded=true] span{color:var(--on-acc)!important}
+.chip2[aria-pressed=true] em,.chip2[aria-expanded=true] em{color:var(--on-acc)}
+.crow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px}
+.crow .count{margin:0;display:flex;flex-direction:column;line-height:1.3}
+.crow .count b{font-size:15px;color:var(--ink);font-weight:600}
+.crow .count span{font-size:12px}
+.pill2{flex:none;font:600 13px Inter,"IBM Plex Sans Arabic",sans-serif;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--acc-ink,var(--acc));background:none;color:var(--acc-ink,var(--acc));cursor:pointer}
+.pill2[hidden]{display:none}
+.sopts{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.sopts button{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:0 16px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font:600 15px Inter,"IBM Plex Sans Arabic",sans-serif;cursor:pointer;text-align:start}
+.sopts button[aria-pressed=true]{background:var(--acc);color:var(--on-acc)}
+.sopts button[aria-pressed=true]::after{content:"✓"}
+.sheet.pg{z-index:50;inset:0 0 var(--tabh) 0;background:var(--bg);align-items:stretch;animation:none!important}
+.sheet.pg>div{max-width:none;max-height:none;height:100%;border-radius:0;background:var(--bg);animation:none!important;padding-top:calc(14px + env(safe-area-inset-top,0px))}
+.sheet.pg>div>*{max-width:640px;margin-inline:auto}
+.sheet.pg .sh .ib{display:none}
+.sheet.pg .sh h3{font-size:22px}
+.sheet.pg.closing{animation:none}
+#aboutsh,#sortsh{z-index:70}
 </style>
 </head><body>
 
@@ -249,27 +291,17 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 <div class="appbar">
 <h1 data-t="app"></h1>
 <button class="ib" id="reload" type="button"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
-<button class="ib" id="valb" type="button"><svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
-<button class="ib" id="bell" type="button"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="dot" id="belldot" hidden></span></button>
-<button class="ib" id="gear" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
-<div class="hero"><h2 id="head"></h2><p id="best"></p><button class="setb" id="setb" type="button" data-t="setbudget" hidden></button></div>
-<p class="upd" id="upd"></p>
 </div></header>
 
 <div class="bar pad"><div class="wrap">
-<div class="tiles" id="sorts" role="group">
-<button class="tile" data-s="best" aria-pressed="true"><i><svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></i><span data-t="s_best"></span></button>
-<button class="tile" data-s="score"><i><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></i><span data-t="s_score"></span></button>
-<button class="tile" data-s="price"><i><svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></i><b class="arr" id="parr" hidden>↑</b><span data-t="s_price"></span></button>
-<button class="tile" data-s="new"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><span data-t="s_new"></span></button>
-<span class="sep"></span>
-<button class="tile" id="inbud" aria-pressed="true" hidden><i><svg viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 8h-5a4 4 0 0 0 0 8h5z"/><circle cx="16" cy="12" r=".8"/></svg></i><span data-t="inbud"></span></button>
-<button class="tile" id="favs" aria-pressed="false"><i><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg></i><b class="bdg" id="favn" hidden></b><span data-t="favs"></span></button>
-<button class="tile" id="more" aria-expanded="false"><i><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></i><span data-t="filters"></span></button>
-</div>
 <input class="search" id="q" type="search" inputmode="tel" autocomplete="off">
-<div class="qhint" id="qhint" hidden><span id="qmsg"></span><button type="button" id="qalert" data-t="a_from"></button></div>
+<p class="qerr" id="qmsg" hidden></p>
+<div class="tiles chips" id="sorts" role="group">
+<button class="tile chip2" id="more" aria-expanded="false"><i><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></i><span data-t="filters"></span></button>
+<button class="tile chip2" id="sortb" type="button" aria-haspopup="dialog"><i><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></i><span id="sortl"></span><em>▾</em></button>
+<button class="tile chip2" id="inbud" aria-pressed="true" hidden><i><svg viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 8h-5a4 4 0 0 0 0 8h5z"/><circle cx="16" cy="12" r=".8"/></svg></i><span data-t="inbud"></span></button>
+</div>
 <form class="filters" id="f" hidden>
 <label class="wide"><span data-t="pat"></span><select id="pat"><option value="" data-t="pat_any"></option><option value="custom" data-t="pat_custom"></option><option value="r3" data-t="pat_r3"></option><option value="r4" data-t="pat_r4"></option><option value="r5" data-t="pat_r5"></option><option value="r6" data-t="pat_r6"></option><option>XXXXXXX</option><option>XYYYYYY</option><option>XXXXXXY</option><option>XYXYXYX</option><option>X?X?X?X</option><option>?XYZYXW</option></select></label>
 <label class="wide" id="patcw" hidden><span data-t="pat_type"></span><input id="patc" autocomplete="off" autocapitalize="characters" maxlength="7" placeholder="XYXY???" dir="ltr"></label>
@@ -286,18 +318,23 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 
 <main class="pad"><div class="wrap">
 <div class="updb" id="updb" hidden><i><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></i><div><b data-t="u_new"></b><small data-t="u_newd"></small></div><button class="go" type="button" data-upd data-t="u_go"></button><button class="x" type="button" id="updx" aria-label="close">×</button></div>
-<p class="count" id="count"></p>
+<div class="crow"><p class="count"><b id="count"></b><span id="upd"></span></p><button class="pill2" id="setb" type="button" data-t="setbudget" hidden></button><button class="pill2" type="button" id="qalert" data-t="a_from" hidden></button></div>
 <div class="grid" id="grid"></div>
 </div></main>
 
-<div class="sheet" id="valsh" hidden><div role="dialog" aria-modal="true" aria-labelledby="v_h">
+<nav class="tabbar" id="tabbar"><button type="button" data-tab="home" class="on" aria-current="page"><i><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></i><span data-t="tab_home"></span></button><button type="button" data-tab="fav"><i><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg><b class="bdg" id="favn" hidden></b></i><span data-t="favs"></span></button><button type="button" data-tab="val"><i><svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></i><span data-t="v_tab"></span></button><button type="button" data-tab="al"><i><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="dot" id="belldot" hidden></span></i><span data-t="alerts"></span></button><button type="button" data-tab="set"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></i><span data-t="settings"></span></button></nav>
+<div class="sheet" id="sortsh" hidden><div role="dialog" aria-modal="true" aria-labelledby="so_h">
+<div class="sh"><h3 id="so_h" data-t="sortby"></h3><button class="ib" data-close type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="sopts" id="sopts"><button type="button" data-s="best" data-t="s_best"></button><button type="button" data-s="score" data-t="s_score"></button><button type="button" data-s="price" data-d="1" data-t="s_plo"></button><button type="button" data-s="price" data-d="-1" data-t="s_phi"></button><button type="button" data-s="new" data-t="s_new"></button></div>
+</div></div>
+<div class="sheet pg" id="valsh" hidden><div role="dialog" aria-modal="true" aria-labelledby="v_h">
 <div class="sh"><h3 id="v_h" data-t="v_title"></h3><button class="ib" data-close type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <p class="intro" data-t="v_intro"></p>
 <form class="vf" id="vf"><input id="vq" inputmode="tel" autocomplete="off" maxlength="12" placeholder="050 1234567" dir="ltr"><button class="btn" type="submit" data-t="v_go"></button></form>
 <p class="aerr" id="verr"></p>
 <div id="vout"></div>
 </div></div>
-<div class="sheet" id="alertsh" hidden><div role="dialog" aria-modal="true" aria-labelledby="al_h">
+<div class="sheet pg" id="alertsh" hidden><div role="dialog" aria-modal="true" aria-labelledby="al_h">
 <div class="sh"><h3 id="al_h" data-t="alerts"></h3><button class="ib" data-close type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <p class="intro" data-t="alertsIntro"></p>
 <p class="warn" id="aoff" data-t="a_off" hidden></p>
@@ -310,7 +347,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 <div class="alist" id="alist"></div>
 </div></div>
 
-<div class="sheet" id="settings" hidden><div role="dialog" aria-modal="true" aria-labelledby="st_h">
+<div class="sheet pg" id="settings" hidden><div role="dialog" aria-modal="true" aria-labelledby="st_h">
 <div class="sh"><h3 id="st_h" data-t="settings"></h3><button class="ib" data-close type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="grp" data-t="language"></div>
 <div class="seg" id="seg_lang"><button type="button" data-v="en">English</button><button type="button" data-v="ar">العربية</button></div>
@@ -337,13 +374,13 @@ const DATA_URL="https://raw.githubusercontent.com/UAEmirates/uae-numbers-app/mai
 const WA={"@050instarqam3":"971553232100","@050.dubai":"971506050100","@050numbers_":"971502999442","@vipnumbers05x":"971508936666","@vip_numbers_055_050":"971551110101"};
 const L={
 en:{app:'UAE Numbers',fit:n=>n+' number'+(n===1?'':'s')+' in your budget',nofit:'No numbers in your budget',best:(n,p)=>'Best pick: <b>'+n+'</b> for '+p+' AED',upd:t=>'Updated '+t,loading:'Loading numbers…',offline:t=>t?'Showing the list from '+t+'.':'No saved list yet.',err:'Could not update. Check your internet.',
- s_best:'Best',s_score:'Top score',s_price:'Price',s_new:'Newest',inbud:'Budget',favs:'Favorites',filters:'Filters',search:'777 or 77*77',
+ s_best:'Best',s_plo:'Price: low to high',s_phi:'Price: high to low',sortby:'Sort by',sortl:s=>'Sort: '+s,tab_home:'Numbers',v_tab:'Value',nums:n=>n+' number'+(n===1?'':'s'),s_score:'Top score',s_price:'Price',s_new:'Newest',inbud:'Budget',favs:'Favorites',filters:'Filters',search:'777 or 77*77',
  lo:'Budget from (AED)',hi:'Budget to (AED)',seller:'Seller',allsellers:'All sellers',carrier:'Carrier',any:'Any',etisalat:'Etisalat',du:'du',min:'Minimum score',hidesold:'Hide sold',hideask:'Hide ask-price',hidex:'Hide hidden digits',
  count:n=>n+' listing'+(n===1?'':'s'),ask:'Ask price',aed:'AED',sold:'Sold',inb:'In budget',isnew:'New',posted:d=>'Posted '+d,hidden:'Hidden digit',askseller:s=>'Ask '+s,
  msg:n=>'Hello, is the number '+n+' still available? What is the final price?',nofav:'No favorites yet. Tap ☆ on a number to save it.',nomatch:'No numbers match. Try turning off "In budget" or widening the filters.',
  tip:'Pay only after the number is in your name at an official Etisalat or du shop.',fav_add:'Add to favorites',fav_rm:'Remove from favorites',langbtn:'ع',langlbl:'العربية',th:{auto:'Theme: automatic',light:'Theme: light',dark:'Theme: dark'},refresh:'Refresh',loc:'en-GB',avail:n=>n+' number'+(n===1?'':'s')+' available',setbudget:'Set your budget',anyamt:'Any',settings:'Settings',language:'Language',appearance:'Appearance',t_auto:'Automatic',t_light:'Light',t_dark:'Dark',about:'About this app',devby:'Developed by',version:v=>'Version '+v,about1:'UAE Numbers gathers the memorable mobile numbers that UAE sellers post on Instagram, scores each one out of 10 and shows the prices in one place. The list is updated every evening.',about2:'Prices and availability come from the sellers and can change. The app does not sell numbers and is not linked to any seller, Etisalat or du.',pat:'Pattern (last 7 digits)',pat_any:'Any pattern',pat_custom:'Custom',pat_r3:'A digit repeated 3 times',pat_r4:'A digit repeated 4 times',pat_r5:'A digit repeated 5 times',pat_r6:'A digit repeated 6 times',pat_type:'Type 7 characters: X, Y, Z = different digits, ? = any digit',nsellers:n=>n+' sellers, same price',alerts:'Alerts',alertsIntro:'Get a notification when a new number matches. The app checks a few times a day.',a_has:'Number has',a_max:'Max price (AED)',a_add:'Add alert',a_none:'No alerts yet.',a_any:'any price',a_upto:p=>'up to '+p+' AED',a_now:n=>n+' match now',a_show:'Show',a_del:'Delete alert',a_off:'Notifications are off for UAE Numbers. Turn them on in your phone settings to get alerts.',a_from:'🔔 Alert me',a_bad:'Type digits, or * for any digit.',q_n:n=>n+' match'+(n===1?'':'es'),share:'Share',sh_title:'Memorable number for sale',sh_app:'UAE Numbers',sh_more:'More numbers in the UAE Numbers app',shareText:(n,p)=>n+' for '+p+'. Find more memorable UAE numbers in the UAE Numbers app: '},
 ar:{app:'أرقام الإمارات',fit:n=>n+' '+(n===1?'رقم':n===2?'رقمان':n<=10?'أرقام':'رقماً')+' ضمن ميزانيتك',nofit:'لا توجد أرقام ضمن ميزانيتك',best:(n,p)=>'أفضل اختيار: <b>'+n+'</b> بسعر '+p+' درهم',upd:t=>'آخر تحديث '+t,loading:'جاري تحميل الأرقام…',offline:t=>t?'يعرض قائمة '+t+'.':'لا توجد قائمة محفوظة بعد.',err:'تعذر التحديث. تأكد من الإنترنت.',
- s_best:'الأنسب',s_score:'الأعلى',s_price:'السعر',s_new:'الأحدث',inbud:'الميزانية',favs:'المفضلة',filters:'الفلاتر',search:'777 أو 77*77',
+ s_best:'الأنسب',s_plo:'السعر: من الأقل',s_phi:'السعر: من الأعلى',sortby:'ترتيب حسب',sortl:s=>'ترتيب: '+s,tab_home:'الأرقام',v_tab:'التقييم',nums:n=>n===1?'رقم واحد':n===2?'رقمان':n+' '+(n<=10?'أرقام':'رقماً'),s_score:'الأعلى',s_price:'السعر',s_new:'الأحدث',inbud:'الميزانية',favs:'المفضلة',filters:'الفلاتر',search:'777 أو 77*77',
  lo:'الميزانية من (درهم)',hi:'الميزانية إلى (درهم)',seller:'البائع',allsellers:'كل البائعين',carrier:'الشركة',any:'الكل',etisalat:'اتصالات',du:'دو',min:'أقل تقييم',hidesold:'إخفاء المباع',hideask:'إخفاء "السعر عند الطلب"',hidex:'إخفاء الأرقام المخفية',
  count:n=>n+' إعلان',ask:'السعر عند الطلب',aed:'درهم',sold:'مباع',inb:'ضمن الميزانية',isnew:'جديد',posted:d=>'نُشر '+d,hidden:'رقم مخفي',askseller:s=>'راسل '+s,
  msg:n=>'السلام عليكم، هل الرقم '+n+' متوفر؟ وكم السعر النهائي؟',nofav:'لا توجد مفضلة بعد. اضغط ☆ على أي رقم لحفظه.',nomatch:'لا توجد نتائج. جرّب إلغاء "ضمن الميزانية" أو توسيع الفلاتر.',
@@ -448,7 +485,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)
 function applyLang(){
  const r=document.documentElement;r.lang=lang;r.dir=lang==='ar'?'rtl':'ltr';
  document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=T()[el.dataset.t]});
- $('q').placeholder=T().search;$('lo').placeholder=$('hi').placeholder=T().anyamt;$('gear').setAttribute('aria-label',T().settings);
+ $('q').placeholder=T().search;$('lo').placeholder=$('hi').placeholder=T().anyamt;
  document.querySelectorAll('#seg_lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===lang));
  let ver='';try{ver=window.NativeUI&&NativeUI.version?NativeUI.version():''}catch(e){}$('ver').textContent=ver?T().version(ver):'';
  $('reload').setAttribute('aria-label',T().refresh);$('sorts').setAttribute('aria-label',T().s_best);
@@ -496,17 +533,16 @@ function render(){
  const avail=D.filter(r=>r.status==='Available'&&r.price!=null);
  const pool=s.has?inb:avail;
  const best=pool.slice().sort((a,b)=>b.score-a.score||a.price-b.price)[0];
- $('head').textContent=!D.length?t.loading:s.has?(nU?t.fit(nU):t.nofit):t.avail(new Set(D.filter(r=>r.status==='Available').map(r=>r.number)).size);
- $('best').innerHTML=best?t.best(esc(best.number),fmt(best.price)):'';
  $('setb').hidden=s.has||!D.length;$('inbud').hidden=!s.has;
  $('favn').textContent=fav.size||'';$('favn').hidden=!fav.size;
  let rows=D.filter(r=>(!onlyIn||!s.has||onlyFav||inR(r,s))&&(!onlyFav||isFav(r))&&(!s.sel||(r.sellers||[r.seller]).includes(s.sel))&&(!s.car||r.carrier===s.car)&&r.score>=s.min&&(!s.hidesold||r.status!=='Sold'||onlyFav)&&(!s.hideask||r.status!=='Ask price')&&(!s.hidex||!r.hidden)&&patTest(r,s.pt)&&(!s.q||matchAt(r,s.q)));
  const P=r=>r.price==null?Infinity:r.price;
  const cmp={best:(a,b)=>(inR(b,s)-inR(a,s))||b.score-a.score||P(a)-P(b),score:(a,b)=>b.score-a.score||P(a)-P(b),price:(a,b)=>priceDir>0?(P(a)-P(b)||b.score-a.score):((b.price||0)-(a.price||0)||b.score-a.score),new:(a,b)=>(b.posted_iso||'').localeCompare(a.posted_iso||'')||b.score-a.score,seller:(a,b)=>a.seller.localeCompare(b.seller)||b.score-a.score}[sortBy];
  rows.sort(cmp);
- $('count').textContent=D.length?t.count(rows.length):'';
- const qv=$('q').value.trim();$('qhint').hidden=!qv;
- if(qv){$('qmsg').textContent=s.q?t.q_n(new Set(rows.map(r=>r.number)).size):t.a_bad;$('qalert').hidden=!s.q}
+ $('count').textContent=D.length?t.nums(new Set(rows.map(r=>r.number)).size):t.loading;
+ const qv=$('q').value.trim();$('qmsg').hidden=!qv||!!s.q;$('qmsg').textContent=t.a_bad;$('qalert').hidden=!(qv&&s.q);if(qv&&s.q)$('setb').hidden=true;
+ $('sortl').textContent=t.sortl(sortBy==='price'?(priceDir>0?t.s_plo:t.s_phi):t['s_'+sortBy]);
+ document.querySelectorAll('#sopts [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sortBy&&(sortBy!=='price'||+b.dataset.d===priceDir)));
  const sig=rows.map(r=>r.number+'|'+r.price).join(',')+onlyFav;const g=$('grid');
  g.innerHTML=!D.length?'':rows.length?rows.map(r=>card(r,s)).join(''):'<p class="empty">'+(onlyFav?t.nofav:t.nomatch)+'</p>';
  if(sig!==lastSig&&D.length){lastSig=sig;g.classList.remove('anim');void g.offsetWidth;[...g.children].forEach((c,i)=>{c.style.animationDelay=Math.min(i,8)*45+'ms'});g.classList.add('anim')}else g.classList.remove('anim')
@@ -543,19 +579,27 @@ window.refresh=async function(auto){
 };
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 function shut(el){if(el.hidden||el.classList.contains('closing'))return;if(RM.matches){el.hidden=true;return}el.classList.add('closing');setTimeout(()=>{el.hidden=true;el.classList.remove('closing')},200)}
-window.goBack=()=>{if(!$('updf').hidden)return false;for(const id of ['aboutsh','settings','alertsh','valsh'])if(!$(id).hidden){shut($(id));return true}const f=$('f');if(!f.hidden){shut(f);$('more').setAttribute('aria-expanded',false);return true}return false};
+window.goBack=()=>{if(!$('updf').hidden)return false;for(const id of ['aboutsh','sortsh'])if(!$(id).hidden){shut($(id));return true}if(curTab!=='home'){tab('home');return true}const f=$('f');if(!f.hidden){shut(f);$('more').setAttribute('aria-expanded',false);return true}return false};
 const openF=()=>{const f=$('f');f.hidden=false;$('more').setAttribute('aria-expanded',true);$('lo').focus()};
 $('setb').addEventListener('click',openF);
 const bud=store.get('budget',null);if(bud){$('lo').value=bud.lo||'';$('hi').value=bud.hi||''}
 const saveBud=()=>store.set('budget',{lo:$('lo').value,hi:$('hi').value});$('lo').addEventListener('input',saveBud);$('hi').addEventListener('input',saveBud);
-$('gear').addEventListener('click',()=>{$('settings').hidden=false});
-$('open_about').addEventListener('click',()=>{$('settings').hidden=true;$('aboutsh').hidden=false});
-document.querySelectorAll('.sheet').forEach(sh=>sh.addEventListener('click',e=>{if(e.target===sh||e.target.closest('[data-close]'))shut(sh)}));
+$('open_about').addEventListener('click',()=>{$('aboutsh').hidden=false});
+document.querySelectorAll('.sheet:not(.pg)').forEach(sh=>sh.addEventListener('click',e=>{if(e.target===sh||e.target.closest('[data-close]'))shut(sh)}));
 $('seg_lang').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;lang=b.dataset.v;store.set('lang',lang);applyLang()});
 $('seg_theme').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;theme=b.dataset.v;store.set('theme',theme);applyTheme()});
-$('sorts').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;if(b.dataset.s==='price'&&sortBy==='price')priceDir=-priceDir;else if(b.dataset.s==='price')priceDir=1;sortBy=b.dataset.s;document.querySelectorAll('#sorts [data-s]').forEach(c=>c.setAttribute('aria-pressed',c===b));$('parr').hidden=sortBy!=='price';$('parr').textContent=priceDir>0?'↑':'↓';render()});
+$('sortb').addEventListener('click',()=>{$('sortsh').hidden=false});
+$('sopts').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;sortBy=b.dataset.s;priceDir=+b.dataset.d||1;render();shut($('sortsh'))});
 $('inbud').addEventListener('click',()=>{onlyIn=!onlyIn;$('inbud').setAttribute('aria-pressed',onlyIn);render()});
-$('favs').addEventListener('click',()=>{onlyFav=!onlyFav;$('favs').setAttribute('aria-pressed',onlyFav);render()});
+// ---- Bottom tabs ----
+const PAGES={val:'valsh',al:'alertsh',set:'settings'};let curTab='home';
+function tab(k){curTab=k;$('aboutsh').hidden=true;$('sortsh').hidden=true;
+ for(const [t,id] of Object.entries(PAGES))$(id).hidden=t!==k;
+ document.querySelectorAll('#tabbar [data-tab]').forEach(b=>{const on=b.dataset.tab===k;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ if(k==='home'||k==='fav'){const f=k==='fav';if(f!==onlyFav){onlyFav=f;render()}scrollTo(0,0)}
+ if(k==='val')$('verr').textContent='';
+ if(k==='al'){$('aerr').textContent='';renderAlerts()}}
+$('tabbar').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)});
 $('more').addEventListener('click',()=>{const f=$('f');const open=f.hidden||f.classList.contains('closing');if(open){f.classList.remove('closing');f.hidden=false}else shut(f);$('more').setAttribute('aria-expanded',open)});
 $('f').addEventListener('input',e=>{$('patcw').hidden=$('pat').value!=='custom';render()});$('f').addEventListener('submit',e=>e.preventDefault());
 $('q').addEventListener('input',render);
@@ -572,8 +616,7 @@ function renderAlerts(){
  $('aoff').hidden=!(off&&alerts.length);
  $('alist').innerHTML=alerts.length?alerts.map(a=>{const n=new Set(alertMatches(a).map(r=>r.number)).size;return '<div class="al"><div><b>'+esc(a.label||t.a_any)+'</b><small>'+(a.max?t.a_upto(fmt(a.max)):t.a_any)+' · '+t.a_now(n)+'</small></div><button class="show" type="button" data-show="'+esc(a.id)+'">'+t.a_show+'</button><button class="ib" type="button" data-del="'+esc(a.id)+'" aria-label="'+t.a_del+'"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'}).join(''):'<p class="intro">'+t.a_none+'</p>';
 }
-function openAlerts(q){$('settings').hidden=true;$('aboutsh').hidden=true;$('aerr').textContent='';if(q!=null)$('aq').value=q;$('alertsh').hidden=false;renderAlerts()}
-$('bell').addEventListener('click',()=>openAlerts());
+function openAlerts(q){tab('al');if(q!=null)$('aq').value=q}
 // Update prompts: data/app.json {"android":{"latest":"1.N","min":"1.N"},"ios":{...}}; optional banner when behind latest, blocking screen when below min.
 const APPCFG_URL="https://raw.githubusercontent.com/UAEmirates/uae-numbers-app/main/data/app.json";
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -587,7 +630,6 @@ function openStore(){const u=IOS?(window.__appLink||''):'https://play.google.com
 document.addEventListener('click',e=>{if(e.target.closest('[data-upd]'))openStore()});
 $('updx').addEventListener('click',()=>{store.set('updSkip',updLatest);$('updb').hidden=true});
 checkUpdate();
-$('valb').addEventListener('click',()=>{$('valsh').hidden=false;$('verr').textContent=''});
 $('vf').addEventListener('submit',e=>{e.preventDefault();valuate($('vq').value)});
 $('qalert').addEventListener('click',()=>{$('amax').value=+$('hi').value||'';openAlerts($('q').value.trim())});
 $('af').addEventListener('submit',e=>{e.preventDefault();const t=T(),q=$('aq').value.trim(),max=+$('amax').value||0;
@@ -599,8 +641,8 @@ $('af').addEventListener('submit',e=>{e.preventDefault();const t=T(),q=$('aq').v
 $('alist').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),sh=e.target.closest('[data-show]');
  if(d){alerts=alerts.filter(a=>a.id!==d.dataset.del);syncAlerts();renderAlerts()}
  if(sh){const a=alerts.find(a=>a.id===sh.dataset.show);if(a)window.openSearch(a.q,a.max)}});
-window.openSearch=(q,max)=>{document.querySelectorAll('.sheet').forEach(x=>x.hidden=true);$('q').value=q||'';
- if(max){$('hi').value=max;$('lo').value=$('lo').value||''}onlyFav=false;$('favs').setAttribute('aria-pressed',false);render();scrollTo(0,0)};
+window.openSearch=(q,max)=>{$('q').value=q||'';
+ if(max){$('hi').value=max;$('lo').value=$('lo').value||''}onlyFav=false;tab('home');render();scrollTo(0,0)};
 
 // ---- Share as image ----
 const logoImg=document.querySelector('.about .logo');
