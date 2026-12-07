@@ -120,7 +120,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func share(b64: String, text: String) {
         var items: [Any] = []
         if let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), let img = UIImage(data: data) { items.append(img) }
-        items.append(text)
+        if !text.isEmpty { items.append(text) }
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
         if let pop = vc.popoverPresentationController {
             pop.sourceView = view

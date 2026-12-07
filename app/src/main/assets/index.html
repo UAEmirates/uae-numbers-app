@@ -389,6 +389,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'':Number(n).toLocaleString('en-US');
 const key=r=>r.seller+'|'+r.number;
+const SHARE_CAPTION=false;
 const APK_URL=window.__appLink??'https://github.com/UAEmirates/uae-numbers-app/releases/latest/download/UAE-Numbers.apk';
 const digitsOf=n=>String(n).replace(/[^0-9Xx]/g,'').toLowerCase(); // hidden digits stay as x so they never match
 // Pattern search: digits; * x ? . = any digit; letters = repeated digits (AABB).
@@ -673,10 +674,11 @@ async function shareCard(r){
  x.fillStyle=S.acc;x.fillRect(96,H-230,W-192,2);
  x.fillStyle=S.ink;x.font='600 36px '+AF+'Inter,sans-serif';x.fillText(t.sh_more,W/2,H-160);
  const b64=cv.toDataURL('image/png').split(',')[1];
- const text=t.shareText(r.number,price)+APK_URL;
+ // Caption off until the app is approved in the stores; set SHARE_CAPTION=true to send the number, price and app link again.
+ const text=SHARE_CAPTION?t.shareText(r.number,price)+APK_URL:'';
  if(window.NativeUI&&NativeUI.shareImage){NativeUI.shareImage(b64,text,digitsOf(r.number));return}
  try{const blob=await (await fetch(cv.toDataURL('image/png'))).blob();const file=new File([blob],digitsOf(r.number)+'.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return}}catch(e){}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share(text?{files:[file],text}:{files:[file]});return}}catch(e){}
  const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download=digitsOf(r.number)+'.png';a.click();
 }
 const SHARE={green:{bg1:'#00843a',bg2:'#00451c',line:'rgba(255,255,255,.25)',ink:'#ffffff',sub:'rgba(255,255,255,.82)',num:'#ffffff',acc:'#F2B705',pill:'#ffffff',pillInk:'#00602a'},
