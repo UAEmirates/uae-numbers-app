@@ -138,6 +138,10 @@ def login(ctx, page):
             break
     if not logged_in(ctx):
         page.screenshot(path=os.path.join(DATA, 'login-problem.png'))
+        try:
+            log('login page now:', page.url, '|', ' '.join(page.inner_text('body').split())[:600])
+        except Exception:
+            pass
         raise RuntimeError('Instagram login did not finish (wrong password, 2FA or a security check). '
                            'Open Instagram with the secondary account on your phone, approve the login, '
                            'then restart the container. Screenshot: data/login-problem.png')
