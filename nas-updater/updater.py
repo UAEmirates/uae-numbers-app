@@ -47,14 +47,15 @@ def log(*a):
 
 
 # ---------------------------------------------------------------- Telegram
-def tg(text):
+def tg(text, html=False):
     tok, chat = E('TELEGRAM_BOT_TOKEN'), E('TELEGRAM_CHAT_ID')
     if not tok or not chat:
         log('telegram not set:', text)
         return
     try:
         requests.post(f'https://api.telegram.org/bot{tok}/sendMessage',
-                      data={'chat_id': chat, 'text': text[:4000], 'disable_web_page_preview': 'true'},
+                      data={'chat_id': chat, 'text': text[:4000], 'disable_web_page_preview': 'true',
+                            **({'parse_mode': 'HTML'} if html else {})},
                       timeout=30)
     except Exception as e:  # never fail the run because of an alert
         log('telegram error', e)
@@ -456,17 +457,70 @@ def run():
     json.dump(st, open(STATE, 'w'))
 
     for x in rep['alert']:
-        tg(f"🔔 New number {x['number']} scores {x['score']}/10 for {x['price']:,} AED\n"
-           f"{x['why']}\nSeller: https://www.instagram.com/{x['seller'].lstrip('@')}/")
+        tg(f"🔔 <b>رقم جديد يستاهل!</b>\n\n"
+           f"📱 الرقم: {ltr(x['number'])}\n"
+           f"💵 السعر: {x['price']:,} درهم\n"
+           f"⭐ التقييم: {x['score']}/10\n"
+           f"🏪 البائع: {ltr(x['seller'])}\n"
+           f"📝 {esc(x['why'])}\n\n"
+           f"https://www.instagram.com/{x['seller'].lstrip('@')}/", html=True)
     avail = len({x['number'] for x in rows if x['inrange'] and x['status'] == 'Available'})
-    msg = (f"✅ Numbers updated {today}{' (test, not pushed)' if DRY else ''}\n"
-           f"New posts read: {new_posts}\nAdded: {len(rep['added'])}, changed: {len(rep['changed'])}, "
-           f"removed (older than a month): {len(rep['removed'])}\n"
-           f"Available in budget: {avail}\nTotal in list: {len(rows)}")
-    if problems:
-        msg += '\n⚠️ ' + '\n⚠️ '.join(problems[:5])
-    tg(msg)
+    msg = summary(today, new_posts, rep, avail, len(rows), problems)
+    tg(msg, html=True)
     log(msg)
+
+
+# ---------------------------------------------------------------- Telegram summary (Arabic)
+STATUS_AR = {'Available': 'متوفر', 'Sold': 'مباع', 'Ask price': 'السعر عند الطلب', 'Booked': 'محجوز'}
+DAYS_AR = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
+MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر',
+             'أكتوبر', 'نوفمبر', 'ديسمبر']
+
+
+def esc(t):
+    return str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+def ltr(t):
+    """Keep numbers like '050 1234567' and @handles left-to-right inside Arabic lines."""
+    return '\u2066' + esc(t) + '\u2069'
+
+
+def price_ar(p):
+    return f'{p:,} درهم' if p else 'السعر عند الطلب'
+
+
+def summary(today, new_posts, rep, avail, total, problems, limit=8):
+    day = f'{DAYS_AR[today.weekday()]} {today.day} {MONTHS_AR[today.month - 1]}'
+    L = [f'✅ <b>تحديث الأرقام</b>{" (تجربة، ما انرفع)" if DRY else ""}',
+         f'📅 {day}',
+         '',
+         f'📥 بوستات جديدة: <b>{new_posts}</b>',
+         f'➕ أرقام جديدة: <b>{len(rep["added"])}</b>',
+         f'✏️ تغيّر سعرها أو حالتها: <b>{len(rep["changed"])}</b>',
+         f'🗑️ انحذفت (أقدم من شهر): <b>{len(rep["removed"])}</b>',
+         '',
+         f'💰 متوفر في ميزانيتك: <b>{avail}</b>',
+         f'📋 المجموع في القائمة: <b>{total}</b>']
+    if rep['added']:
+        L += ['', '<b>➕ الأرقام الجديدة:</b>']
+        for x in sorted(rep['added'], key=lambda x: -x['score'])[:limit]:
+            L.append(f'• {ltr(x["number"])}  |  {price_ar(x["price"])}  |  ⭐ {x["score"]}')
+        if len(rep['added']) > limit:
+            L.append(f'… و {len(rep["added"]) - limit} غيرها')
+    if rep['changed']:
+        L += ['', '<b>✏️ التغييرات:</b>']
+        for s, n, p0, st0, p1, st1 in rep['changed'][:limit]:
+            if st0 != st1:
+                what = f'{STATUS_AR.get(st0, st0)} ⬅️ {STATUS_AR.get(st1, st1)}'
+            else:
+                what = f'{price_ar(p0)} ⬅️ {price_ar(p1)}'
+            L.append(f'• {ltr(n)}  |  {what}')
+        if len(rep['changed']) > limit:
+            L.append(f'… و {len(rep["changed"]) - limit} غيرها')
+    if problems:
+        L += ['', '<b>⚠️ ملاحظات:</b>'] + [f'• {esc(x)}' for x in problems[:5]]
+    return '\n'.join(L)
 
 
 def next_run(at):
@@ -481,7 +535,7 @@ def safe_run():
         run()
     except Exception as e:
         traceback.print_exc()
-        tg(f'❌ Numbers update failed: {e}')
+        tg(f'❌ <b>فشل تحديث الأرقام</b>\n\nالسبب:\n{esc(e)}', html=True)
 
 
 def main():
