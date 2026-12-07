@@ -1,0 +1,32 @@
+"""Prints the App Store review status of the app (read-only App Store Connect API calls)."""
+import os, re, time, json, urllib.request, jwt
+
+def key():
+    t = os.environ["ASC_KEY_P8"].replace("\\n", "\n")
+    body = re.sub(r"[^A-Za-z0-9+/=]", "", re.sub(r"-----[^-]+-----", "", t))
+    return "-----BEGIN PRIVATE KEY-----\n" + "\n".join(body[i:i+64] for i in range(0, len(body), 64)) + "\n-----END PRIVATE KEY-----\n"
+
+tok = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"},
+                 key(), algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+
+def get(path):
+    req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, headers={"Authorization": "Bearer " + tok})
+    try:
+        return json.load(urllib.request.urlopen(req))
+    except urllib.error.HTTPError as e:
+        print("HTTP", e.code, path, e.read().decode()[:400]); return {"data": []}
+
+apps = get("/v1/apps?filter[bundleId]=com.dunestudio.uaenumbers")["data"]
+if not apps: print("No app with bundle id com.dunestudio.uaenumbers"); raise SystemExit
+app = apps[0]; aid = app["id"]; print("APP", app["attributes"]["name"], aid)
+for v in get(f"/v1/apps/{aid}/appStoreVersions?limit=10")["data"]:
+    a = v["attributes"]
+    print("VERSION", a.get("versionString"), "| state:", a.get("appStoreState"), "| appVersionState:", a.get("appVersionState"), "| created:", a.get("createdDate"), "| release:", a.get("releaseType"))
+    b = get(f"/v1/appStoreVersions/{v['id']}/build")["data"]
+    if b: print("  BUILD", b["attributes"].get("version"), b["attributes"].get("processingState"))
+for s in get(f"/v1/reviewSubmissions?filter[app]={aid}&limit=10")["data"]:
+    a = s["attributes"]; print("SUBMISSION", a.get("state"), "| submitted:", a.get("submittedDate"), "| platform:", a.get("platform"))
+    for it in get(f"/v1/reviewSubmissions/{s['id']}/items")["data"]:
+        print("  ITEM", it["attributes"].get("state"))
+for b in get(f"/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5")["data"]:
+    a = b["attributes"]; print("TESTFLIGHT BUILD", a.get("version"), a.get("processingState"), a.get("uploadedDate"))
