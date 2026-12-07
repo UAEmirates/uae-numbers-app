@@ -8,5 +8,7 @@ services:
       - TZ=Asia/Dubai
     volumes:
       - ./data:/data
+      - ./updater.py:/app/updater.py:ro
+      - ./merge.py:/app/merge.py:ro
     shm_size: "512mb"
     restart: unless-stopped
