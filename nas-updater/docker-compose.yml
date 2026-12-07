@@ -1,0 +1,12 @@
+services:
+  numbers-updater:
+    build: .
+    image: numbers-updater:latest
+    container_name: numbers-updater
+    env_file: settings.env
+    environment:
+      - TZ=Asia/Dubai
+    volumes:
+      - ./data:/data
+    shm_size: "512mb"
+    restart: unless-stopped
