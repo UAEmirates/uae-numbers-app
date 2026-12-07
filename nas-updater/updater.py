@@ -101,6 +101,94 @@ def logged_in(ctx):
     return any(c['name'] == 'sessionid' and c['value'] for c in ctx.cookies('https://www.instagram.com'))
 
 
+def page_info(page):
+    try:
+        url = page.url.split('?')[0]
+        text = ' '.join(page.inner_text('body').split())[:400]
+        return f'{url} | {text}'
+    except Exception as e:
+        return f'(page not readable: {e})'
+
+
+CODE_INPUT = ('input[autocomplete="one-time-code"], input[name*="code" i], input[aria-label*="code" i], '
+              'input[inputmode="numeric"], input[name="verificationCode"], input[name="security_code"]')
+
+
+def tg_wait_code(minutes=15):
+    """Ask on Telegram for the Instagram security code and wait for a reply with 6-8 digits."""
+    tok, chat = E('TELEGRAM_BOT_TOKEN'), E('TELEGRAM_CHAT_ID')
+    if not tok or not chat:
+        return None
+    api = f'https://api.telegram.org/bot{tok}/'
+    try:
+        old = requests.get(api + 'getUpdates', params={'timeout': 0}, timeout=30).json().get('result', [])
+        offset = old[-1]['update_id'] + 1 if old else None
+    except Exception:
+        offset = None
+    tg('🔐 Instagram sent a security code to the second account (check its email or SMS). '
+       'Reply here with the code only, within 15 minutes.')
+    end = time.time() + minutes * 60
+    while time.time() < end:
+        try:
+            r = requests.get(api + 'getUpdates', params={'timeout': 30, 'offset': offset}, timeout=40).json()
+        except Exception:
+            time.sleep(5)
+            continue
+        for u in r.get('result', []):
+            offset = u['update_id'] + 1
+            m = u.get('message') or {}
+            if str((m.get('chat') or {}).get('id')) == str(chat):
+                code = re.sub(r'\D', '', m.get('text') or '')
+                if 6 <= len(code) <= 8:
+                    return code
+    return None
+
+
+def security_code(ctx, page):
+    """Instagram often asks a new device for a code sent by email/SMS. Ask for it on Telegram."""
+    log('no session yet, page:', page_info(page))
+    box = page.locator(CODE_INPUT).first
+    for _ in range(3):
+        try:
+            box.wait_for(state='visible', timeout=15000)
+            break
+        except Exception:
+            clicked = False
+            for name in ('Send security code', 'Send code', 'Continue', 'Next', 'Get code'):
+                b = page.get_by_role('button', name=re.compile(name, re.I))
+                if b.count():
+                    b.first.click()
+                    clicked = True
+                    log('clicked', name)
+                    pause(3, 5)
+                    break
+            if not clicked:
+                break
+    if not box.is_visible():
+        return
+    code = tg_wait_code()
+    if not code:
+        raise RuntimeError('No Instagram security code received on Telegram')
+    box.fill(code)
+    pause(0.5, 1.5)
+    box.press('Enter')
+    for _ in range(40):
+        time.sleep(1)
+        if logged_in(ctx):
+            tg('✅ Instagram login done, the update continues.')
+            return
+    for name in ('Confirm', 'Submit', 'Continue', 'Next'):
+        b = page.get_by_role('button', name=re.compile('^' + name, re.I))
+        if b.count():
+            b.first.click()
+            break
+    for _ in range(30):
+        time.sleep(1)
+        if logged_in(ctx):
+            tg('✅ Instagram login done, the update continues.')
+            return
+
+
 def login(ctx, page):
     if logged_in(ctx):
         return
@@ -137,14 +225,12 @@ def login(ctx, page):
         if logged_in(ctx):
             break
     if not logged_in(ctx):
+        security_code(ctx, page)
+    if not logged_in(ctx):
         page.screenshot(path=os.path.join(DATA, 'login-problem.png'))
-        try:
-            log('login page now:', page.url, '|', ' '.join(page.inner_text('body').split())[:600])
-        except Exception:
-            pass
-        raise RuntimeError('Instagram login did not finish (wrong password, 2FA or a security check). '
-                           'Open Instagram with the secondary account on your phone, approve the login, '
-                           'then restart the container. Screenshot: data/login-problem.png')
+        log('login page now:', page_info(page))
+        raise RuntimeError('Instagram login did not finish (wrong password or a security check). '
+                           'Page: ' + page_info(page)[:300])
     pause()
     for label in ('Not now', 'Not Now'):
         b = page.get_by_role('button', name=label)
