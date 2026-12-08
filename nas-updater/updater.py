@@ -4,7 +4,7 @@ Every day at RUN_AT (Abu Dhabi time) it:
  1. opens Instagram in a hidden Chromium with a secondary account,
  2. reads the newest posts of each seller,
  3. asks Claude to read the numbers / prices / SOLD marks from each new post,
- 4. merges them into data/numbers.json of the app repo (newest post wins, older than one month dropped),
+ 4. merges them into data/numbers.json of the app repo (newest post wins, older than WINDOW_DAYS dropped),
  5. pushes the file to GitHub (the app reads it from there),
  6. sends a Telegram message: alerts for new 9+ numbers in budget, a short summary, or the error.
 """
@@ -40,6 +40,8 @@ MODEL = E('CLAUDE_MODEL', 'claude-opus-5-5')
 DRY = E('DRY_RUN', '0') == '1'
 MAX_IMAGES = int(E('MAX_IMAGES_PER_POST', '6'))
 FIRST_RUN_DAYS = int(E('FIRST_RUN_DAYS', '3'))
+WINDOW_DAYS = int(E('WINDOW_DAYS', '60'))      # keep numbers posted in the last N days
+BACKFILL_STEP = int(E('BACKFILL_STEP_DAYS', '10'))  # how many older days to add per run when the window grows
 
 
 def log(*a):
@@ -267,7 +269,7 @@ def read_seller(page, seller, since):
     if '/accounts/login' in page.url or '/challenge' in page.url:
         raise RuntimeError('Instagram asked to log in again or showed a security check')
     posts, max_id = [], None
-    for _ in range(6):  # up to ~72 posts
+    for _ in range(10):  # up to ~120 posts
         res = page.evaluate(FEED_JS, [user, max_id, IG_APP_ID])
         if res['status'] != 200:
             log(seller, 'feed api status', res['status'], '- using the page grid instead')
@@ -396,8 +398,16 @@ def run():
     st = load_state()
     now = time.time()
     today = dt.datetime.now(TZ).date()
-    cutoff = (today - dt.timedelta(days=30)).isoformat()
-    month_ago = now - 31 * 86400
+    cutoff = (today - dt.timedelta(days=WINDOW_DAYS)).isoformat()
+    # How far back to look on Instagram this run. When the window grows (e.g. 1 -> 2 months) the older
+    # posts are read a few days at a time (BACKFILL_STEP per run) so the account does not look like a bot.
+    covered = min(WINDOW_DAYS, st.get('covered_days', 31) + BACKFILL_STEP)
+    if covered >= WINDOW_DAYS and st.get('covered_days', 0) >= WINDOW_DAYS and st.get('last_ok'):
+        back = max(3 * 86400, now - st['last_ok'] + 2 * 86400)  # normal day: only since the last run
+        month_ago = max(now - back, now - (WINDOW_DAYS + 1) * 86400)
+    else:
+        month_ago = now - (covered + 1) * 86400
+    log('reading posts from the last', round((now - month_ago) / 86400, 1), 'days; keeping', WINDOW_DAYS, 'days')
     first = not st['seen']
     read_from = now - FIRST_RUN_DAYS * 86400 if first else month_ago
 
@@ -427,7 +437,7 @@ def run():
                     break
                 continue
             fresh = [q for q in posts if q['code'] not in st['seen']]
-            log(seller, len(posts), 'posts this month,', len(fresh), 'not read yet')
+            log(seller, len(posts), 'posts in range,', len(fresh), 'not read yet')
             for q in sorted(fresh, key=lambda q: q['ts']):
                 if q['ts'] >= read_from:
                     try:
@@ -451,9 +461,10 @@ def run():
         save_numbers(doc, sha, f'Daily numbers update {today} (NAS)')
         log('pushed', len(rows), 'rows')
     # forget seen posts older than ~5 weeks
-    old = (today - dt.timedelta(days=40)).isoformat()
+    old = (today - dt.timedelta(days=WINDOW_DAYS + 10)).isoformat()
     st['seen'] = {k: v for k, v in st['seen'].items() if v >= old}
     st['last_ok'] = now
+    st['covered_days'] = max(st.get('covered_days', 0), covered)
     json.dump(st, open(STATE, 'w'))
 
     for x in rep['alert']:
@@ -486,6 +497,11 @@ def ltr(t):
     return '\u2066' + esc(t) + '\u2069'
 
 
+def window_ar():
+    m = round(WINDOW_DAYS / 30)
+    return {1: 'شهر', 2: 'شهرين'}.get(m, f'{m} شهور') if WINDOW_DAYS % 30 == 0 else f'{WINDOW_DAYS} يوم'
+
+
 def price_ar(p):
     return f'{p:,} درهم' if p else 'السعر عند الطلب'
 
@@ -498,7 +514,7 @@ def summary(today, new_posts, rep, avail, total, problems, limit=8):
          f'📥 بوستات جديدة: <b>{new_posts}</b>',
          f'➕ أرقام جديدة: <b>{len(rep["added"])}</b>',
          f'✏️ تغيّر سعرها أو حالتها: <b>{len(rep["changed"])}</b>',
-         f'🗑️ انحذفت (أقدم من شهر): <b>{len(rep["removed"])}</b>',
+         f'🗑️ انحذفت (أقدم من {window_ar()}): <b>{len(rep["removed"])}</b>',
          '',
          f'💰 متوفر في ميزانيتك: <b>{avail}</b>',
          f'📋 المجموع في القائمة: <b>{total}</b>']

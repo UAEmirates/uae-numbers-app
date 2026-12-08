@@ -39,6 +39,8 @@ def merge(rows, upd, cutoff, bmin, bmax):
                 first = x['posted'].split(' / ')[-1]
                 x['posted'] = _mon(iso) + ('' if first == _mon(iso) else ' / ' + first)
                 x['posted_iso'] = iso
+        elif st == 'Sold':
+            continue  # a "sold" post for a number we never listed: nothing to show
         else:
             x = dict(number=n, carrier=carrier(s, n), price=p, was=None, status=st, posted=_mon(iso),
                      score=int(u['score']), why=u['why'], hidden='X' in n, inrange=False, seller=s,
