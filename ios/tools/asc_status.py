@@ -31,3 +31,4 @@ for s in get(f"/v1/reviewSubmissions?filter[app]={aid}&limit=10")["data"]:
 for b in get(f"/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5")["data"]:
     a = b["attributes"]; print("TESTFLIGHT BUILD", a.get("version"), a.get("processingState"), a.get("uploadedDate"))
 # Tue Dec  8 06:37:23 UTC 2026
+# Wed Dec  9 12:41:43 UTC 2026
