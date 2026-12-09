@@ -207,6 +207,9 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 .updf p{margin:6px 0 10px;color:var(--mute);font-size:15px;line-height:1.7;max-width:320px}
 .updf .v{font-size:13px;color:var(--mute);background:var(--soft);padding:5px 12px;border-radius:10px}
 .updf .go{margin-top:18px;width:100%;max-width:340px;min-height:56px;border:0;border-radius:28px;background:var(--acc);color:var(--on-acc);font:700 18px "IBM Plex Sans Arabic",Inter,sans-serif;cursor:pointer}
+.filters .fdone{grid-column:1/-1;margin-top:4px}
+.sheet>div{overscroll-behavior:contain}
+html:has(.sheet:not([hidden])),html:has(.sheet:not([hidden])) body{overflow:hidden}
 /* motion */
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -313,6 +316,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 <label class="chk"><input type="checkbox" id="hidesold" checked> <span data-t="hidesold"></span></label>
 <label class="chk"><input type="checkbox" id="hideask"> <span data-t="hideask"></span></label>
 <label class="chk"><input type="checkbox" id="hidex"> <span data-t="hidex"></span></label>
+<button type="button" class="btn fdone" id="fdone" data-t="f_done"></button>
 </form>
 </div></div>
 
@@ -430,6 +434,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 let lang=store.get('lang',null)||((navigator.language||'').startsWith('ar')?'ar':'en');
 let theme=store.get('theme','auto');
 const T=()=>L[lang];
+L.en.f_done='Done';L.ar.f_done='تم';
 Object.assign(L.en,{u_new:'New update available',u_newd:'New features and improvements',u_go:'Update',u_req:'Please update the app',u_reqd:'This version is no longer supported. Update to keep seeing the latest numbers and prices.',u_now:'Update now',u_ver:(a,b)=>'Your version '+a+' · New '+b});
 Object.assign(L.ar,{u_new:'تحديث جديد متوفر',u_newd:'ميزات وتحسينات جديدة',u_go:'تحديث',u_req:'يلزم تحديث التطبيق',u_reqd:'هذه النسخة قديمة ولم تعد مدعومة. حدّث التطبيق لتستمر في رؤية الأرقام والأسعار الجديدة.',u_now:'تحديث الآن',u_ver:(a,b)=>'نسختك '+a+' · الجديدة '+b});
 Object.assign(L.en,{v_title:'Number valuation',v_intro:'Type a UAE mobile number to get an estimated market price.',v_go:'Estimate',v_bad:'Type a full number like 050 1234567.',v_est:'Estimated price',v_range:(a,b)=>a+' – '+b+' AED',v_hi:'Good match with the market',v_lo:'Few similar numbers, rough estimate',v_sim:'Similar numbers on the market',v_note:()=>'Estimate based on current market prices. Sellers set the real price, so use it as a guide only.',v_aed:'AED',
@@ -583,6 +588,9 @@ function shut(el){if(el.hidden||el.classList.contains('closing'))return;if(RM.ma
 window.goBack=()=>{if(!$('updf').hidden)return false;for(const id of ['aboutsh','sortsh'])if(!$(id).hidden){shut($(id));return true}if(curTab!=='home'){tab('home');return true}const f=$('f');if(!f.hidden){shut(f);$('more').setAttribute('aria-expanded',false);return true}return false};
 const openF=()=>{const f=$('f');f.hidden=false;$('more').setAttribute('aria-expanded',true);$('lo').focus()};
 $('setb').addEventListener('click',openF);
+const closeF=()=>{const f=$('f');if(f.hidden)return;shut(f);$('more').setAttribute('aria-expanded',false)};
+$('fdone').addEventListener('click',closeF);
+document.addEventListener('pointerdown',e=>{const f=$('f');if(f.hidden||f.classList.contains('closing'))return;if(e.target.closest('#f,#more,#setb,.sheet'))return;closeF()},true);
 const bud=store.get('budget',null);if(bud){$('lo').value=bud.lo||'';$('hi').value=bud.hi||''}
 const saveBud=()=>store.set('budget',{lo:$('lo').value,hi:$('hi').value});$('lo').addEventListener('input',saveBud);$('hi').addEventListener('input',saveBud);
 $('open_about').addEventListener('click',()=>{$('aboutsh').hidden=false});
