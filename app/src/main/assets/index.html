@@ -399,7 +399,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'':Number(n).toLocaleString('en-US');
 const key=r=>r.seller+'|'+r.number;
-const SHARE_CAPTION=false;
+const SHARE_CAPTION=!!window.__appLink; // on where a store link is set (iOS App Store link from Info.plist)
 const APK_URL=window.__appLink??'https://github.com/UAEmirates/uae-numbers-app/releases/latest/download/UAE-Numbers.apk';
 const digitsOf=n=>String(n).replace(/[^0-9Xx]/g,'').toLowerCase(); // hidden digits stay as x so they never match
 // Pattern search: digits; * x ? . = any digit; letters = repeated digits (AABB).
@@ -688,7 +688,7 @@ async function shareCard(r){
  x.fillStyle=S.acc;x.fillRect(96,H-230,W-192,2);
  x.fillStyle=S.ink;x.font='600 36px '+AF+'Inter,sans-serif';x.fillText(t.sh_more,W/2,H-160);
  const b64=cv.toDataURL('image/png').split(',')[1];
- // Caption off until the app is approved in the stores; set SHARE_CAPTION=true to send the number, price and app link again.
+ // Caption = number, price and store link, sent under the image when SHARE_CAPTION is on.
  const text=SHARE_CAPTION?t.shareText(r.number,price)+APK_URL:'';
  if(window.NativeUI&&NativeUI.shareImage){NativeUI.shareImage(b64,text,digitsOf(r.number));return}
  try{const blob=await (await fetch(cv.toDataURL('image/png'))).blob();const file=new File([blob],digitsOf(r.number)+'.png',{type:'image/png'});
