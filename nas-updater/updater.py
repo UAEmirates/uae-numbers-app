@@ -468,11 +468,11 @@ def run():
     json.dump(st, open(STATE, 'w'))
 
     for x in rep['alert']:
-        tg(f"🔔 <b>رقم جديد يستاهل!</b>\n\n"
-           f"📱 الرقم: {ltr(x['number'])}\n"
-           f"💵 السعر: {x['price']:,} درهم\n"
-           f"⭐ التقييم: {x['score']}/10\n"
-           f"🏪 البائع: {ltr(x['seller'])}\n"
+        tg(f"🔔 <b>New number worth a look!</b>\n\n"
+           f"📱 Number: {ltr(x['number'])}\n"
+           f"💵 Price: {x['price']:,} AED\n"
+           f"⭐ Score: {x['score']}/10\n"
+           f"🏪 Seller: {ltr(x['seller'])}\n"
            f"📝 {esc(x['why'])}\n\n"
            f"https://www.instagram.com/{x['seller'].lstrip('@')}/", html=True)
     avail = len({x['number'] for x in rows if x['inrange'] and x['status'] == 'Available'})
@@ -481,63 +481,52 @@ def run():
     log(msg)
 
 
-# ---------------------------------------------------------------- Telegram summary (Arabic)
-STATUS_AR = {'Available': 'متوفر', 'Sold': 'مباع', 'Ask price': 'السعر عند الطلب', 'Booked': 'محجوز'}
-DAYS_AR = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
-MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر',
-             'أكتوبر', 'نوفمبر', 'ديسمبر']
-
-
+# ---------------------------------------------------------------- Telegram summary
 def esc(t):
     return str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
 
 def ltr(t):
-    """Keep numbers like '050 1234567' and @handles left-to-right inside Arabic lines."""
-    return '\u2066' + esc(t) + '\u2069'
+    return esc(t)
 
 
-def window_ar():
+def window_en():
     m = round(WINDOW_DAYS / 30)
-    return {1: 'شهر', 2: 'شهرين'}.get(m, f'{m} شهور') if WINDOW_DAYS % 30 == 0 else f'{WINDOW_DAYS} يوم'
+    return ('1 month' if m == 1 else f'{m} months') if WINDOW_DAYS % 30 == 0 else f'{WINDOW_DAYS} days'
 
 
-def price_ar(p):
-    return f'{p:,} درهم' if p else 'السعر عند الطلب'
+def price_en(p):
+    return f'{p:,} AED' if p else 'Ask price'
 
 
 def summary(today, new_posts, rep, avail, total, problems, limit=8):
-    day = f'{DAYS_AR[today.weekday()]} {today.day} {MONTHS_AR[today.month - 1]}'
-    L = [f'✅ <b>تحديث الأرقام</b>{" (تجربة، ما انرفع)" if DRY else ""}',
+    day = today.strftime('%A %-d %B')
+    L = [f'✅ <b>Numbers update</b>{" (test, not pushed)" if DRY else ""}',
          f'📅 {day}',
          '',
-         f'📥 بوستات جديدة: <b>{new_posts}</b>',
-         f'➕ أرقام جديدة: <b>{len(rep["added"])}</b>',
-         f'✏️ تغيّر سعرها أو حالتها: <b>{len(rep["changed"])}</b>',
-         f'🗑️ انحذفت (أقدم من {window_ar()}): <b>{len(rep["removed"])}</b>',
+         f'📥 New posts: <b>{new_posts}</b>',
+         f'➕ New numbers: <b>{len(rep["added"])}</b>',
+         f'✏️ Price or status changed: <b>{len(rep["changed"])}</b>',
+         f'🗑️ Removed (older than {window_en()}): <b>{len(rep["removed"])}</b>',
          '',
-         f'💰 متوفر في ميزانيتك: <b>{avail}</b>',
-         f'📋 المجموع في القائمة: <b>{total}</b>']
+         f'💰 Available in your budget: <b>{avail}</b>',
+         f'📋 Total in list: <b>{total}</b>']
     if rep['added']:
-        L += ['', '<b>➕ الأرقام الجديدة:</b>']
+        L += ['', '<b>➕ New numbers:</b>']
         for x in sorted(rep['added'], key=lambda x: -x['score'])[:limit]:
-            L.append(f'• {ltr(x["number"])}  |  {price_ar(x["price"])}  |  ⭐ {x["score"]}')
+            L.append(f'• {esc(x["number"])}  |  {price_en(x["price"])}  |  ⭐ {x["score"]}')
         if len(rep['added']) > limit:
-            L.append(f'… و {len(rep["added"]) - limit} غيرها')
+            L.append(f'… and {len(rep["added"]) - limit} more')
     if rep['changed']:
-        L += ['', '<b>✏️ التغييرات:</b>']
+        L += ['', '<b>✏️ Changes:</b>']
         for s, n, p0, st0, p1, st1 in rep['changed'][:limit]:
-            if st0 != st1:
-                what = f'{STATUS_AR.get(st0, st0)} ⬅️ {STATUS_AR.get(st1, st1)}'
-            else:
-                what = f'{price_ar(p0)} ⬅️ {price_ar(p1)}'
-            L.append(f'• {ltr(n)}  |  {what}')
+            what = f'{st0} ➡️ {st1}' if st0 != st1 else f'{price_en(p0)} ➡️ {price_en(p1)}'
+            L.append(f'• {esc(n)}  |  {what}')
         if len(rep['changed']) > limit:
-            L.append(f'… و {len(rep["changed"]) - limit} غيرها')
+            L.append(f'… and {len(rep["changed"]) - limit} more')
     if problems:
-        L += ['', '<b>⚠️ ملاحظات:</b>'] + [f'• {esc(x)}' for x in problems[:5]]
+        L += ['', '<b>⚠️ Notes:</b>'] + [f'• {esc(x)}' for x in problems[:5]]
     return '\n'.join(L)
-
 
 def next_run(at):
     h, m = map(int, at.split(':'))
@@ -551,7 +540,7 @@ def safe_run():
         run()
     except Exception as e:
         traceback.print_exc()
-        tg(f'❌ <b>فشل تحديث الأرقام</b>\n\nالسبب:\n{esc(e)}', html=True)
+        tg(f'❌ <b>Numbers update failed</b>\n\nReason:\n{esc(e)}', html=True)
 
 
 def main():
