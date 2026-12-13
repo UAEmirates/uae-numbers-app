@@ -1,6 +1,6 @@
 """Daily numbers update, made to run in Docker on a Synology NAS.
 
-Every day at RUN_AT (Abu Dhabi time) it:
+Every day at RUN_TIMES (Abu Dhabi time, default 12:00 and 18:00) it:
  1. opens Instagram in a hidden Chromium with a secondary account,
  2. reads the newest posts of each seller,
  3. asks Claude to read the numbers / prices / SOLD marks from each new post,
@@ -529,10 +529,15 @@ def summary(today, new_posts, rep, avail, total, problems, limit=8):
     return '\n'.join(L)
 
 def next_run(at):
-    h, m = map(int, at.split(':'))
+    """at: 'HH:MM' or several separated by commas, e.g. '12:00,18:00'."""
     now = dt.datetime.now(TZ)
-    t = now.replace(hour=h, minute=m, second=0, microsecond=0)
-    return t if t > now else t + dt.timedelta(days=1)
+    best = None
+    for one in at.split(','):
+        h, m = map(int, one.strip().split(':'))
+        t = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        t = t if t > now else t + dt.timedelta(days=1)
+        best = t if best is None or t < best else best
+    return best
 
 
 def safe_run():
@@ -547,7 +552,7 @@ def main():
     os.makedirs(DATA, exist_ok=True)
     if '--once' in sys.argv:
         return safe_run()
-    at = E('RUN_AT', '18:00')
+    at = E('RUN_TIMES', '12:00,18:00')  # (old RUN_AT in settings.env is no longer used)
     st = load_state()
     if not st.get('last_ok') or time.time() - st['last_ok'] > 20 * 3600:
         log('no successful run in the last 20 hours: running now')
