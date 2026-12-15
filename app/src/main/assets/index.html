@@ -437,6 +437,18 @@ function markNum(num,m){
  return o+(open?'</mark>':'');
 }
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+// ---- Anonymous usage stats (Aptabase: no account, no device id, no IP stored; session id resets after 1 hour idle) ----
+const AB_KEY='A-EU-0066596640'; // Aptabase App Key, e.g. A-EU-1234567890 (empty = stats off)
+const AB_URL=AB_KEY.startsWith('A-US-')?'https://us.aptabase.com/api/v0/event':'https://eu.aptabase.com/api/v0/event';
+let abSid='',abLast=0;
+function track(name,props){if(!AB_KEY)return;try{const now=Date.now();
+ if(!abSid||now-abLast>3600e3)abSid=Math.floor(now/1e3)+String(Math.floor(Math.random()*1e8)).padStart(8,'0');abLast=now;
+ let ver='';try{ver=window.NativeUI&&NativeUI.version?NativeUI.version():''}catch(e){}
+ const p={};for(const k in props||{}){const v=props[k];if(v!==undefined&&v!==null&&v!=='')p[k]=typeof v==='number'?v:String(v).slice(0,80)}
+ fetch(AB_URL,{method:'POST',keepalive:true,credentials:'omit',headers:{'Content-Type':'application/json','App-Key':AB_KEY},
+  body:JSON.stringify({timestamp:new Date().toISOString(),sessionId:abSid,eventName:name,
+   systemProps:{locale:lang||navigator.language,isDebug:!window.NativeUI,appVersion:ver,sdkVersion:'05x-webview@1'},props:p})}).catch(()=>{})}catch(e){}}
+const numProps=r=>r?{number:r.number,prefix:digitsOf(r.number).slice(0,3),carrier:r.carrier,price:r.price==null?'ask':r.price,score:r.score}:{};
 let lang=store.get('lang',null)||((navigator.language||'').startsWith('ar')?'ar':'en');
 let theme=store.get('theme','auto');
 const T=()=>L[lang];
@@ -553,7 +565,7 @@ const isFav=r=>(r.keys||[key(r)]).some(k=>fav.has(k));
 const isNew=r=>(r.keys||[key(r)]).some(k=>newKeys.has(k));
 function card(r,s){
  const t=T(),i=inR(r,s),sold=r.status==='Sold',ask=r.status==='Ask price',k=key(r),f=isFav(r),sl=r.sellers||[r.seller];
- const btn=sold?'<span class="wa off">'+t.sold+'</span>':'<div class="was2">'+sl.map(sel=>{const wa=WA[sel];return wa?'<a class="wa" href="https://wa.me/'+wa+'?text='+encodeURIComponent(t.msg(r.number))+'">'+waIcon+'<span>'+t.askseller('<bdi dir="ltr">'+esc(sel)+'</bdi>')+'</span></a>':''}).join('')+'</div>';
+ const btn=sold?'<span class="wa off">'+t.sold+'</span>':'<div class="was2">'+sl.map(sel=>{const wa=WA[sel];return wa?'<a class="wa" data-s="'+esc(sel)+'" href="https://wa.me/'+wa+'?text='+encodeURIComponent(t.msg(r.number))+'">'+waIcon+'<span>'+t.askseller('<bdi dir="ltr">'+esc(sel)+'</bdi>')+'</span></a>':''}).join('')+'</div>';
  return '<article class="card'+(i?' in':'')+(sold?' sold':'')+'">'+
  '<div class="top"><div class="num">'+markNum(r.number,matchAt(r,s.q))+'</div><div class="acts"><button class="shr" data-share="'+esc(k)+'" aria-label="'+t.share+'"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><button class="star" data-k="'+esc(k)+'" aria-pressed="'+f+'" aria-label="'+(f?t.fav_rm:t.fav_add)+'">'+(f?'★':'☆')+'</button></div></div>'+
  '<div class="mid"><span class="price">'+(r.price==null?t.ask:fmt(r.price)+' <small>'+t.aed+'</small>')+(r.was?'<span class="was">'+fmt(r.was)+'</span>':'')+'</span>'+
@@ -617,7 +629,7 @@ function shut(el){if(el.hidden||el.classList.contains('closing'))return;if(RM.ma
 window.goBack=()=>{if(!$('updf').hidden)return false;for(const id of ['aboutsh','sortsh'])if(!$(id).hidden){shut($(id));return true}if(curTab!=='home'){tab('home');return true}const f=$('f');if(!f.hidden){shut(f);$('more').setAttribute('aria-expanded',false);return true}return false};
 const openF=()=>{const f=$('f');f.hidden=false;$('more').setAttribute('aria-expanded',true);$('lo').focus()};
 $('setb').addEventListener('click',openF);
-const closeF=()=>{const f=$('f');if(f.hidden)return;shut(f);$('more').setAttribute('aria-expanded',false)};
+const closeF=()=>{const f=$('f');if(f.hidden)return;{const s=st();track('filters',{pattern:$('pat').value==='custom'?$('patc').value:$('pat').value,carrier:s.car,seller:s.sel,min_score:s.min,budget_from:s.has?s.lo:'',budget_to:s.has&&s.hi<1e9?s.hi:''})}shut(f);$('more').setAttribute('aria-expanded',false)};
 $('fdone').addEventListener('click',closeF);
 document.addEventListener('pointerdown',e=>{const f=$('f');if(f.hidden||f.classList.contains('closing'))return;if(e.target.closest('#f,#more,#setb,.sheet'))return;closeF()},true);
 const bud=store.get('budget',null);if(bud){$('lo').value=bud.lo||'';$('hi').value=bud.hi||''}
@@ -627,7 +639,7 @@ document.querySelectorAll('.sheet:not(.pg)').forEach(sh=>sh.addEventListener('cl
 $('seg_lang').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;lang=b.dataset.v;store.set('lang',lang);applyLang()});
 $('seg_theme').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;theme=b.dataset.v;store.set('theme',theme);applyTheme()});
 $('sortb').addEventListener('click',()=>{$('sortsh').hidden=false});
-$('sopts').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;sortBy=b.dataset.s;priceDir=+b.dataset.d||1;render();shut($('sortsh'))});
+$('sopts').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;sortBy=b.dataset.s;priceDir=+b.dataset.d||1;render();track('sort',{by:sortBy+(priceDir<0?'_desc':'')});shut($('sortsh'))});
 $('inbud').addEventListener('click',()=>{onlyIn=!onlyIn;$('inbud').setAttribute('aria-pressed',onlyIn);render()});
 // ---- Bottom tabs ----
 const PAGES={val:'valsh',al:'alertsh',set:'settings'};let curTab='home';
@@ -641,7 +653,10 @@ $('tabbar').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');
 $('more').addEventListener('click',()=>{const f=$('f');const open=f.hidden||f.classList.contains('closing');if(open){f.classList.remove('closing');f.hidden=false}else shut(f);$('more').setAttribute('aria-expanded',open)});
 $('f').addEventListener('input',e=>{$('patcw').hidden=$('pat').value!=='custom';render()});$('f').addEventListener('submit',e=>e.preventDefault());
 $('q').addEventListener('input',render);
-$('grid').addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;const k=b.dataset.k,m=byKey[k],ks=m&&m.keys?m.keys:[k];const on=ks.some(x=>fav.has(x));ks.forEach(x=>on?fav.delete(x):fav.add(x));saveFavs();render();const nb=$('grid').querySelector('.star[data-k="'+CSS.escape(k)+'"]');if(nb)nb.classList.add('pop')});
+let qT;$('q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(()=>{const q=enDigits($('q').value.trim());const d=q.replace(/\D/g,'');
+ if(q.length<2||(d.length>=9&&!D.some(r=>digitsOf(r.number).includes(d))))return; // never send a phone number that is not a listing
+ track('search',{pattern:q,results:$('grid').querySelectorAll('.card').length})},1500)});
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;const k=b.dataset.k,m=byKey[k],ks=m&&m.keys?m.keys:[k];const on=ks.some(x=>fav.has(x));ks.forEach(x=>on?fav.delete(x):fav.add(x));saveFavs();if(!on)track('favorite_add',numProps(m||D.find(r=>key(r)===k)));render();const nb=$('grid').querySelector('.star[data-k="'+CSS.escape(k)+'"]');if(nb)nb.classList.add('pop')});
 $('reload').addEventListener('click',()=>window.refresh(false));
 
 // ---- Alerts ----
@@ -668,12 +683,14 @@ function openStore(){const u=IOS?(window.__appLink||''):'https://play.google.com
 document.addEventListener('click',e=>{if(e.target.closest('[data-upd]'))openStore()});
 $('updx').addEventListener('click',()=>{store.set('updSkip',updLatest);$('updb').hidden=true});
 checkUpdate();
-$('vf').addEventListener('submit',e=>{e.preventDefault();valuate($('vq').value)});
+$('vf').addEventListener('submit',e=>{e.preventDefault();valuate($('vq').value);
+ {let n=enDigits($('vq').value||'').replace(/\D/g,'');if(n.length===9&&n[0]==='5')n='0'+n;if(n.startsWith('971')&&n.length===12)n='0'+n.slice(3);
+  if(/^05\d{8}$/.test(n)){const r=D.find(r=>digitsOf(r.number)===n);track('valuation',r?{...numProps(r),listed:'yes'}:{prefix:n.slice(0,3),listed:'no'})}}});
 $('qalert').addEventListener('click',()=>{$('amax').value=+$('hi').value||'';openAlerts($('q').value.trim())});
 $('af').addEventListener('submit',e=>{e.preventDefault();const t=T(),q=$('aq').value.trim(),max=+$('amax').value||0;
  const p=q?compilePattern(q):null;if(q&&!p){$('aerr').textContent=t.a_bad;return}
  if(!q&&!max){$('aerr').textContent=t.a_bad;return}
- alerts.push({id:Date.now().toString(36),q,re:p?p.re:'',max,label:q});syncAlerts();
+ alerts.push({id:Date.now().toString(36),q,re:p?p.re:'',max,label:q});syncAlerts();track('alert_create',{pattern:q,max});
  try{window.NativeUI&&NativeUI.askNotify()}catch(e){}
  $('aq').value='';$('amax').value='';$('aerr').textContent='';renderAlerts();setTimeout(renderAlerts,4000)});
 $('alist').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),sh=e.target.closest('[data-show]');
@@ -723,7 +740,8 @@ const SHARE={green:{bg1:'#00843a',bg2:'#00451c',line:'rgba(255,255,255,.25)',ink
  gold:{bg1:'#2a2b30',bg2:'#0b0b0d',line:'rgba(224,182,90,.45)',ink:'#ffffff',sub:'rgba(255,255,255,.75)',num:'#F1CF7A',acc:'#E0B65A',pill:'#E0B65A',pillInk:'#141416'}};
 let SHARE_STYLE='lime';
 window.__shareStyle=v=>{SHARE_STYLE=v};
-$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-share]');if(!b)return;const r=D.find(r=>key(r)===b.dataset.share);if(r)shareCard(r)});
+$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-share]');if(!b)return;const r=D.find(r=>key(r)===b.dataset.share);if(r){track('share_number',numProps(r));shareCard(r)}});
+$('grid').addEventListener('click',e=>{const a=e.target.closest('a.wa');if(!a)return;const s=a.closest('.card').querySelector('.star'),k=s&&s.dataset.k,r=k&&(byKey[k]||D.find(r=>key(r)===k));track('whatsapp_tap',{...numProps(r),seller:a.dataset.s})});
 const cached=store.get('data',null);
 if(cached)apply(cached,false);
 applyLang();
@@ -732,6 +750,7 @@ if(!store.get('lang',null)&&!cached){$('wlogo').src=logoImg?logoImg.src:'';$('we
 {const sp=$('splash');if(RM.matches||!$('welcome').hidden){sp.remove()}else{$('slogo').src=logoImg?logoImg.src:'';setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),300)},650)}}
 $('welcome').addEventListener('click',e=>{const b=e.target.closest('[data-wl]');if(!b)return;lang=b.dataset.wl;store.set('lang',lang);applyLang();$('welcome').hidden=true});
 window.refresh(false);
+track('app_open',{platform:/iPhone|iPad|Mac/.test(navigator.userAgent)?'ios':'android',lang,theme,favorites:fav.size,alerts:alerts.length});
 }
 </script>
 </body></html>
