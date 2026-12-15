@@ -437,7 +437,7 @@ function markNum(num,m){
 }
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 // ---- Anonymous usage stats (Aptabase: no account, no device id, no IP stored; session id resets after 1 hour idle) ----
-const AB_KEY=''; // Aptabase App Key, e.g. A-EU-1234567890 (empty = stats off)
+const AB_KEY='A-EU-0066596640'; // Aptabase App Key, e.g. A-EU-1234567890 (empty = stats off)
 const AB_URL=AB_KEY.startsWith('A-US-')?'https://us.aptabase.com/api/v0/event':'https://eu.aptabase.com/api/v0/event';
 let abSid='',abLast=0;
 function track(name,props){if(!AB_KEY)return;try{const now=Date.now();
