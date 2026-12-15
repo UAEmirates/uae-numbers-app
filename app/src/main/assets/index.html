@@ -314,8 +314,8 @@ html:has(.sheet:not([hidden])),html:has(.sheet:not([hidden])) body{overflow:hidd
 <form class="filters" id="f" hidden>
 <label class="wide"><span data-t="pat"></span><select id="pat"><option value="" data-t="pat_any"></option><option value="custom" data-t="pat_custom"></option><option value="r3" data-t="pat_r3"></option><option value="r4" data-t="pat_r4"></option><option value="r5" data-t="pat_r5"></option><option value="r6" data-t="pat_r6"></option><option>XXXXXXX</option><option>XYYYYYY</option><option>XXXXXXY</option><option>XYXYXYX</option><option>X?X?X?X</option><option>?XYZYXW</option></select></label>
 <label class="wide" id="patcw" hidden><span data-t="pat_type"></span><input id="patc" autocomplete="off" autocapitalize="characters" maxlength="7" placeholder="XYXY???" dir="ltr"></label>
-<label><span data-t="lo"></span><input type="number" id="lo" step="500" min="0"></label>
-<label><span data-t="hi"></span><input type="number" id="hi" step="500" min="0"></label>
+<label><span data-t="lo"></span><input id="lo" inputmode="numeric" autocomplete="off"></label>
+<label><span data-t="hi"></span><input id="hi" inputmode="numeric" autocomplete="off"></label>
 <label><span data-t="seller"></span><select id="sel"></select></label>
 <label><span data-t="carrier"></span><select id="car"><option value="" data-t="any"></option><option value="e&amp;" data-t="etisalat"></option><option value="du" data-t="du"></option></select></label>
 <label><span data-t="min"></span><select id="min"><option value="0" data-t="any"></option><option value="7">7+</option><option value="8">8+</option><option value="9">9+</option></select></label>
@@ -350,7 +350,7 @@ html:has(.sheet:not([hidden])),html:has(.sheet:not([hidden])) body{overflow:hidd
 <p class="warn" id="aoff" data-t="a_off" hidden></p>
 <form class="af" id="af">
 <label><span data-t="a_has"></span><input id="aq" inputmode="tel" autocomplete="off" placeholder="777"></label>
-<label><span data-t="a_max"></span><input id="amax" type="number" min="0" step="500" inputmode="numeric"></label>
+<label><span data-t="a_max"></span><input id="amax" inputmode="numeric" autocomplete="off"></label>
 <button class="btn" type="submit" data-t="a_add"></button>
 </form>
 <p class="aerr" id="aerr"></p>
@@ -485,22 +485,23 @@ function vest(M,n,skip){const A=vinfo(n),pool=M.ns.filter(m=>m!==n);
  return {mid,lo,hi,rare,floor,top,sims:sc.slice(0,5),info:A,exact:skip?null:(M.ls[n]||null)}}
 const round=v=>v<2000?Math.round(v/50)*50:v<20000?Math.round(v/100)*100:Math.round(v/1000)*1000;
 let VM=null;
-function valuate(raw){const t=T();let n=String(raw||'').replace(/\D/g,'');if(n.length===9&&n[0]==='5')n='0'+n;if(n.startsWith('971')&&n.length===12)n='0'+n.slice(3);
+// Arabic-Indic and Persian digits typed or pasted in any box become 0-9 (number, search, filters, alerts).
+const enDigits=s=>String(s).replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/[\u06F0-\u06F9]/g,d=>d.charCodeAt(0)-0x6F0);
+document.addEventListener('input',e=>{const el=e.target;if(!el||el.tagName!=='INPUT'||el.type==='checkbox')return;const v=enDigits(el.value);if(v!==el.value){const c=el.selectionStart;el.value=v;try{el.setSelectionRange(c,c)}catch(_){}}},true);
+function valuate(raw){const t=T();let n=enDigits(raw||'').replace(/\D/g,'');if(n.length===9&&n[0]==='5')n='0'+n;if(n.startsWith('971')&&n.length===12)n='0'+n.slice(3);
  if(!/^05\d{8}$/.test(n)){$('verr').textContent=t.v_bad;$('vout').innerHTML='';return}$('verr').textContent='';
  if(!VM)VM=vfit(D);if(!VM){$('vout').innerHTML='';return}
  const r=vest(VM,n),info=r.info,A=v=>fmt(round(v))+' '+t.v_aed;
- const why=[];if(info.run9>=3)why.push([t.f_run(info.run9),1]);else if(info.mx8>=3)why.push([t.f_mx(info.mx8),1]);if(info.dist<=3)why.push([t.f_few(info.dist),1]);if(info.seq>=4)why.push([t.f_seq(info.seq),1]);if(info.pal)why.push([t.f_pal,1]);if(info.sev>=2)why.push([t.f_7(info.sev),1]);
- if(/000$/.test(n))why.push([t.f_000,1]);why.push([t.f_pre(info.p),info.vip?1:0]);if(why.length===1)why.unshift([t.f_mix,0]);
  let label,price,sub,bar='',conf;
  if(r.exact){const ps=r.exact.map(x=>x.price).sort((a,b)=>a-b);label=t.v_listed;price=fmt(ps[0])+' '+t.v_aed;sub=ps[ps.length-1]>ps[0]?t.v_range(fmt(ps[0]),fmt(ps[ps.length-1])):t.v_listedd;conf='<span class="vconf hi">'+t.v_onmkt+'</span>'}
- else if(r.rare){label=t.v_rare;price=t.v_above(fmt(round(r.floor)));sub=t.v_rared;conf='<span class="vconf">'+t.v_ask+'</span>'}
+ else if(r.rare){label=t.v_rare;price=t.v_above(fmt(round(r.floor)));sub=t.v_rared;conf=''}
  else{const lo=round(r.lo),hi=round(r.hi),mid=round(r.mid),sp=Math.max(1,hi-lo),pos=Math.min(100,Math.max(0,(mid-lo)/sp*100));
   label=t.v_est;price=A(r.mid);sub=t.v_range(fmt(lo),fmt(hi));const good=r.top>=9&&r.sims[1].s>=9;
   bar='<div class="vbar" dir="ltr"><i style="left:0;right:0;opacity:.35"></i><i style="left:15%;right:15%"></i><b style="left:'+(15+pos*.7)+'%"></b></div>';
-  conf='<span class="vconf'+(good?' hi':'')+'">'+(good?t.v_hi:t.v_lo)+'</span>'}
+  conf=''}
  $('vout').innerHTML='<div class="vres"><div class="vn" dir="ltr">'+n.slice(0,3)+' '+n.slice(3)+'</div><div class="vl">'+label+'</div><div class="vp">'+price+'</div><div class="vr" dir="auto">'+sub+'</div>'
-  +bar+conf+'<div class="vwhy">'+why.map(([w,u])=>'<span'+(u?' class="up"':'')+'>'+esc(w)+'</span>').join('')+'</div></div>'
-  +'<div class="vsim"><h4>'+t.v_sim+'</h4>'+r.sims.slice(0,4).map(o=>'<div class="row"><b dir="ltr">'+o.m.slice(0,3)+' '+o.m.slice(3)+'</b><span>'+A(VM.price[o.m])+'</span></div>').join('')+'</div><p class="vnote">'+t.v_note()+'</p>';
+  +bar+conf+'</div>'
+  +'<div class="vsim"><h4>'+t.v_sim+'</h4>'+r.sims.slice(0,4).map(o=>'<div class="row"><b dir="ltr">'+o.m.slice(0,3)+' '+o.m.slice(3)+'</b><span>'+A(VM.price[o.m])+'</span></div>').join('')+'</div>';
 }
 let D=[],fav=new Set(store.get('favs',[])),newKeys=new Set(store.get('newKeys',[])),meta={},updErr=false;
 const saveFavs=()=>store.set('favs',[...fav]);
