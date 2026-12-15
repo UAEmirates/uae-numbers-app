@@ -30,10 +30,12 @@ jobs:
           path: UAE-Numbers.apk
       # Google Play bundle: built unsigned; it is signed with the private upload key outside this public repo.
       - name: Build Play bundle (unsigned)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/play-store'
         run: |
           UNSIGNED_BUNDLE=1 gradle --no-daemon bundleRelease
           cp app/build/outputs/bundle/release/app-release.aab UAE-Numbers-unsigned.aab
       - name: Publish unsigned bundle to the "play-bundle" pre-release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/play-store'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,3 +49,12 @@ jobs:
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "UAE Numbers app" --notes "Download UAE-Numbers.apk below and open it on your Android phone to install or update."
           gh release upload latest UAE-Numbers.apk --clobber
+      - name: Publish test APK to a pre-release named after the branch (claude/* test builds only)
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=test-stats
+          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --target "$GITHUB_SHA" --title "Test build: usage stats" --notes "Android test APK for checking a change before it ships."
+          cp UAE-Numbers.apk UAE-Numbers-stats-test.apk
+          gh release upload $TAG UAE-Numbers-stats-test.apk --clobber
