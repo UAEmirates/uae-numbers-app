@@ -49,3 +49,12 @@ jobs:
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "UAE Numbers app" --notes "Download UAE-Numbers.apk below and open it on your Android phone to install or update."
           gh release upload latest UAE-Numbers.apk --clobber
+      - name: Publish test APK to a pre-release named after the branch (claude/* test builds only)
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=test-valuation
+          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --target "$GITHUB_SHA" --title "Test build: valuation" --notes "Android test APK for checking a change before it ships."
+          cp UAE-Numbers.apk UAE-Numbers-valuation-test.apk
+          gh release upload $TAG UAE-Numbers-valuation-test.apk --clobber
