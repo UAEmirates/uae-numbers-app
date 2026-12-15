@@ -313,8 +313,8 @@ html:has(.sheet:not([hidden])),html:has(.sheet:not([hidden])) body{overflow:hidd
 <form class="filters" id="f" hidden>
 <label class="wide"><span data-t="pat"></span><select id="pat"><option value="" data-t="pat_any"></option><option value="custom" data-t="pat_custom"></option><option value="r3" data-t="pat_r3"></option><option value="r4" data-t="pat_r4"></option><option value="r5" data-t="pat_r5"></option><option value="r6" data-t="pat_r6"></option><option>XXXXXXX</option><option>XYYYYYY</option><option>XXXXXXY</option><option>XYXYXYX</option><option>X?X?X?X</option><option>?XYZYXW</option></select></label>
 <label class="wide" id="patcw" hidden><span data-t="pat_type"></span><input id="patc" autocomplete="off" autocapitalize="characters" maxlength="7" placeholder="XYXY???" dir="ltr"></label>
-<label><span data-t="lo"></span><input type="number" id="lo" step="500" min="0"></label>
-<label><span data-t="hi"></span><input type="number" id="hi" step="500" min="0"></label>
+<label><span data-t="lo"></span><input id="lo" inputmode="numeric" autocomplete="off"></label>
+<label><span data-t="hi"></span><input id="hi" inputmode="numeric" autocomplete="off"></label>
 <label><span data-t="seller"></span><select id="sel"></select></label>
 <label><span data-t="carrier"></span><select id="car"><option value="" data-t="any"></option><option value="e&amp;" data-t="etisalat"></option><option value="du" data-t="du"></option></select></label>
 <label><span data-t="min"></span><select id="min"><option value="0" data-t="any"></option><option value="7">7+</option><option value="8">8+</option><option value="9">9+</option></select></label>
@@ -349,7 +349,7 @@ html:has(.sheet:not([hidden])),html:has(.sheet:not([hidden])) body{overflow:hidd
 <p class="warn" id="aoff" data-t="a_off" hidden></p>
 <form class="af" id="af">
 <label><span data-t="a_has"></span><input id="aq" inputmode="tel" autocomplete="off" placeholder="777"></label>
-<label><span data-t="a_max"></span><input id="amax" type="number" min="0" step="500" inputmode="numeric"></label>
+<label><span data-t="a_max"></span><input id="amax" inputmode="numeric" autocomplete="off"></label>
 <button class="btn" type="submit" data-t="a_add"></button>
 </form>
 <p class="aerr" id="aerr"></p>
@@ -442,42 +442,65 @@ const T=()=>L[lang];
 L.en.f_done='Done';L.ar.f_done='تم';
 Object.assign(L.en,{u_new:'New update available',u_newd:'New features and improvements',u_go:'Update',u_req:'Please update the app',u_reqd:'This version is no longer supported. Update to keep seeing the latest numbers and prices.',u_now:'Update now',u_ver:(a,b)=>'Your version '+a+' · New '+b});
 Object.assign(L.ar,{u_new:'تحديث جديد متوفر',u_newd:'ميزات وتحسينات جديدة',u_go:'تحديث',u_req:'يلزم تحديث التطبيق',u_reqd:'هذه النسخة قديمة ولم تعد مدعومة. حدّث التطبيق لتستمر في رؤية الأرقام والأسعار الجديدة.',u_now:'تحديث الآن',u_ver:(a,b)=>'نسختك '+a+' · الجديدة '+b});
-Object.assign(L.en,{v_title:'Number valuation',v_intro:'Type a UAE mobile number to get an estimated market price.',v_go:'Estimate',v_bad:'Type a full number like 050 1234567.',v_est:'Estimated price',v_range:(a,b)=>a+' – '+b+' AED',v_hi:'Good match with the market',v_lo:'Few similar numbers, rough estimate',v_sim:'Similar numbers on the market',v_note:()=>'Estimate based on current market prices. Sellers set the real price, so use it as a guide only.',v_aed:'AED',
+Object.assign(L.en,{v_title:'Number valuation',v_intro:'Type a UAE mobile number to get an estimated market price.',v_go:'Estimate',v_bad:'Type a full number like 050 1234567.',v_est:'Estimated price',v_range:(a,b)=>a+' – '+b+' AED',v_hi:'Good match with the market',v_lo:'Few similar numbers, rough estimate',v_sim:'Similar numbers on the market',v_note:()=>'Learned from the asking prices of numbers listed now: the closer a listed number looks to yours, the more its price counts. Sellers set the real price, so use it as a guide.',v_listed:'Listed price',v_listedd:'This number is listed on the market now',v_onmkt:'On the market now',v_rare:'Rare number',v_above:x=>'Above '+x+' AED',v_rared:'No similar number is listed. Expect more than the closest listings below.',v_ask:'Price on request',v_aed:'AED',
  f_run:n=>'Run of '+n,f_mx:n=>n+' of the same digit',f_seq:n=>'Sequence of '+n,f_blk:'Repeating block',f_pal:'Mirror number',f_alt:'Alternating digits',f_7:n=>n+' sevens',f_000:'Ends in 000',f_4:'Ends in four same digits',f_pre:p=>'Prefix '+p,f_mix:'Mixed digits',f_few:n=>'Only '+n+' different digits'});
-Object.assign(L.ar,{v_title:'تقييم رقم',v_intro:'اكتب رقم موبايل إماراتي واحصل على سعر تقديري حسب أسعار السوق.',v_go:'قيّم',v_bad:'اكتب الرقم كامل مثل 050 1234567.',v_est:'السعر التقديري',v_range:(a,b)=>'بين '+a+' و '+b+' درهم',v_hi:'تطابق جيد مع السوق',v_lo:'أرقام مشابهة قليلة، التقدير تقريبي',v_sim:'أرقام مشابهة في السوق',v_note:()=>'التقدير مبني على أسعار السوق الحالية. السعر الفعلي يحدده البائع، فاستخدمه كمرجع فقط.',v_aed:'درهم',
+Object.assign(L.ar,{v_title:'تقييم رقم',v_intro:'اكتب رقم موبايل إماراتي واحصل على سعر تقديري حسب أسعار السوق.',v_go:'قيّم',v_bad:'اكتب الرقم كامل مثل 050 1234567.',v_est:'السعر التقديري',v_range:(a,b)=>'بين '+a+' و '+b+' درهم',v_hi:'تطابق جيد مع السوق',v_lo:'أرقام مشابهة قليلة، التقدير تقريبي',v_sim:'أرقام مشابهة في السوق',v_note:()=>'التقدير يتعلم من أسعار الأرقام المعروضة الآن: كل ما كان الرقم المعروض أقرب لرقمك، زاد وزن سعره. السعر الفعلي يحدده البائع، فاستخدمه كمرجع.',v_listed:'السعر المعروض',v_listedd:'هذا الرقم معروض للبيع الآن',v_onmkt:'معروض الآن',v_rare:'رقم نادر',v_above:x=>'أكثر من '+x+' درهم',v_rared:'ما في رقم مشابه معروض. توقع سعر أعلى من أقرب الأرقام تحت.',v_ask:'السعر حسب العرض',v_aed:'درهم',
  f_run:n=>n+' أرقام متتالية متشابهة',f_mx:n=>'الرقم مكرر '+n+' مرات',f_seq:n=>'تسلسل من '+n+' أرقام',f_blk:'مقطع مكرر',f_pal:'رقم مرآة',f_alt:'أرقام متبادلة',f_7:n=>n+' سبعات',f_000:'ينتهي بـ 000',f_4:'ينتهي بأربعة أرقام متشابهة',f_pre:p=>'البادئة '+p,f_mix:'أرقام متنوعة',f_few:n=>'فقط '+n+' أرقام مختلفة'});
-// Valuation: ridge regression on log price over pattern features, fitted on today's listings.
-const VPRE=['050','052','054','055','056','058'];
-function vfeat(n){const p=n.slice(0,3),s=n.slice(3);const cnt=[...'0123456789'].map(c=>s.split(c).length-1);const mx=Math.max(...cnt),dist=cnt.filter(c=>c).length;
- const run=Math.max(...(s.match(/(.)\1*/g)||['']).map(x=>x.length));let seq=0;for(let i=0;i<7;i++)for(let j=7;j>i;j--){const t=s.slice(i,j);if(t.length>seq&&('0123456789'.includes(t)||'9876543210'.includes(t)))seq=t.length}
- const blk=(s.slice(1,4)===s.slice(4)||s.slice(0,3)===s.slice(3,6)||s.slice(0,3)===s.slice(4))?1:0,pal=s===[...s].reverse().join('')?1:0;
- const m=s.match(/(\d)(\d)(?:\1\2)+\1?/);const alt=m&&m[1]!==m[2]&&m[0].length>=5?1:0;const sev=cnt[7];
- const x=[1,...VPRE.slice(1).map(q=>p===q?1:0),mx,mx>=4?1:0,mx>=5?1:0,mx>=6?1:0,dist,run,run>=4?1:0,sev,seq>=4?1:0,seq,blk,pal,alt,s.endsWith('000')?1:0,/(\d)\1\1\1$/.test(s)?1:0];
- return {x,info:{p,mx,dist,run,seq,blk,pal,alt,sev}}}
-let VM=null,VD=2.5;
-function vfit(){const by={};for(const r of D){if(r.price==null||r.status==='Ask price')continue;const n=String(r.number).replace(/\D/g,'');if(n.length!==10||/x/i.test(r.number))continue;by[n]=Math.min(by[n]||Infinity,r.price)}
- const ns=Object.keys(by);if(ns.length<30)return null;const X=ns.map(n=>vfeat(n).x),y=ns.map(n=>Math.log(by[n])),k=X[0].length,lam=1;
- const A=Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>X.reduce((a,r)=>a+r[i]*r[j],0)+(i===j&&i?lam:0)));const b=Array.from({length:k},(_,i)=>X.reduce((a,r,t)=>a+r[i]*y[t],0));
- for(let i=0;i<k;i++){let p=i;for(let r=i+1;r<k;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];for(let r=0;r<k;r++)if(r!==i){const f=A[r][i]/A[i][i];for(let c=i;c<k;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}
- const w=b.map((v,i)=>v/A[i][i]);const res=X.map((r,t)=>y[t]-r.reduce((a,v,i)=>a+v*w[i],0)).sort((a,b)=>a-b);
- const q=f=>res[Math.floor(f*(res.length-1))];const mean=Array.from({length:k},(_,i)=>X.reduce((a,r)=>a+r[i],0)/X.length);
- const sd=Array.from({length:k},(_,i)=>Math.sqrt(X.reduce((a,r)=>a+(r[i]-mean[i])**2,0)/X.length)||1);
- return {w,lo:q(.25),hi:q(.75),ns,X,by,mean,sd}}
+// Valuation: learns from listed prices. A number that is listed shows its listed price.
+// Otherwise the price comes from the listings that look most like it (full number with prefix, pattern shape,
+// repeats, sequences), weighted by how close they are. Rare patterns with no close listing say so.
+const vshape=s=>{const m={};let o='';for(const c of s){if(!(c in m))m[c]='ABCDEFGHIJ'[Object.keys(m).length];o+=m[c]}return o};
+const vruns=s=>(s.match(/(.)\1*/g)||[]).map(x=>x.length);
+const vseq=s=>{let b=1;for(let i=0;i<s.length;i++)for(let j=s.length;j>i+b;j--){const t=s.slice(i,j);if('0123456789'.includes(t)||'9876543210'.includes(t)){b=t.length;break}}return b};
+function vinfo(n){const p=n.slice(0,3),s=n.slice(3),s8=n.slice(2);const c8=[...'0123456789'].map(c=>s8.split(c).length-1),c7=[...'0123456789'].map(c=>s.split(c).length-1);
+ const r8=vruns(s8).sort((a,b)=>b-a).concat([0,0]),mx=Math.max(...c7),seq=Math.min(vseq(s8),8);
+ const o={p,s,sh:vshape(s),sh8:vshape(s8),sh6:vshape(s.slice(1)),sh4:vshape(s.slice(3)),shh4:vshape(s.slice(0,4)),l4:s.slice(3),
+  r1:r8[0],r2:r8[1],run9:Math.max(...vruns(n.slice(1))),mx8:Math.max(...c8),mx,dist8:c8.filter(c=>c).length,dist:c7.filter(c=>c).length,
+  seq,tail:s.length-s.replace(new RegExp(s[6]+'+$'),'').length,head:s8.length-s8.replace(new RegExp('^'+s8[0]+'+'),'').length,
+  pal:s===[...s].reverse().join(''),vip:p==='050'||p==='055',dom:c7.indexOf(mx),sev:c7[7]};
+ const rr=vruns(s8);o.nr=rr.length;o.rep=rr.filter(x=>x>=2).reduce((a,b)=>a+b,0);o.str=Math.max(o.seq,o.r1,o.mx8);return o}
+const VW={sh8:3,sh:3,sh6:2,sh4:1.5,shh4:1,l4:.5,r1:1.5,r2:1,run9:.8,mx8:1,mx:.6,dist8:.6,dist:.6,tail:.6,head:.6,seq:1.2,pal:1,vip:1,p:.5,dom:.6,nr:.8,rep:.6,k:7,temp:3};
+function vsim(A,B){let sc=0;for(const f of['sh8','sh','sh6','sh4','shh4','l4'])if(A[f]===B[f])sc+=VW[f];
+ for(const f of['r1','r2','run9','mx8','mx','dist8','dist','tail','head','nr','rep'])sc-=Math.abs(Math.min(A[f],7)-Math.min(B[f],7))*VW[f];
+ const q=v=>v>=4?v:3;sc-=Math.abs(q(A.seq)-q(B.seq))*VW.seq;if(A.pal!==B.pal)sc-=VW.pal;if(A.vip!==B.vip)sc-=VW.vip;if(A.p===B.p)sc+=VW.p;if(A.dom===B.dom&&A.mx>=3)sc+=VW.dom;return sc}
+function vfit(rows){const by={},ls={};for(const r of rows){if(r.price==null||r.status==='Ask price')continue;const n=String(r.number).replace(/\D/g,'');if(!/^05\d{8}$/.test(n))continue;
+  (by[n]=by[n]||[]).push(r.price);(ls[n]=ls[n]||[]).push(r)}
+ const ns=Object.keys(by);if(ns.length<30)return null;const price={},inf={};
+ for(const n of ns){const v=by[n].map(Math.log).sort((a,b)=>a-b);price[n]=Math.exp(v.length%2?v[v.length>>1]:(v[v.length/2-1]+v[v.length/2])/2);inf[n]=vinfo(n)}
+ return {ns,price,inf,ls}}
+// Estimate for number n from model M, leaving out the number itself (skip=true is for testing).
+function vest(M,n,skip){const A=vinfo(n),pool=M.ns.filter(m=>m!==n);
+ const sc=pool.map(m=>({m,s:vsim(A,M.inf[m])})).sort((a,b)=>b.s-a.s).slice(0,VW.k);const top=sc[0].s;
+ const w=sc.map(o=>Math.exp((o.s-top)/VW.temp)),lp=sc.map(o=>Math.log(M.price[o.m]));const ord=lp.map((v,i)=>i).sort((a,b)=>lp[a]-lp[b]);
+ const tot=w.reduce((a,b)=>a+b,0),wq=f=>{let acc=0;for(const i of ord){acc+=w[i];if(acc>=f*tot-1e-9)return Math.exp(lp[i])}return Math.exp(lp[ord[ord.length-1]])};
+ const uq=f=>Math.exp(lp[ord[Math.round(f*(ord.length-1))]]);
+ let mid=wq(.5),lo=Math.min(uq(.25),mid),hi=Math.max(uq(.75),mid);
+ // Rare: almost no listing has a pattern this strong. Do not invent a price; give a floor from the strongest close listings.
+ const stronger=pool.filter(m=>M.inf[m].str>=A.str).length,rare=A.str>=5&&stronger<2;
+ let floor=0;if(rare){for(const o of sc)if(M.inf[o.m].str<A.str)floor=Math.max(floor,M.price[o.m]);if(!floor)floor=uq(1)}
+ // A number is never worth less than a close listing whose pattern it clearly beats.
+ for(const o of sc){const B=M.inf[o.m];if(o.s>top-3&&A.str>=B.str+2&&M.price[o.m]>mid)mid=Math.sqrt(mid*M.price[o.m])}
+ lo=Math.min(lo,mid);hi=Math.max(hi,mid);
+ return {mid,lo,hi,rare,floor,top,sims:sc.slice(0,5),info:A,exact:skip?null:(M.ls[n]||null)}}
 const round=v=>v<2000?Math.round(v/50)*50:v<20000?Math.round(v/100)*100:Math.round(v/1000)*1000;
-function valuate(raw){const t=T();let n=String(raw||'').replace(/\D/g,'');if(n.length===9&&n[0]==='5')n='0'+n;if(n.startsWith('971')&&n.length===12)n='0'+n.slice(3);
+let VM=null;
+// Arabic-Indic and Persian digits typed or pasted in any box become 0-9 (number, search, filters, alerts).
+const enDigits=s=>String(s).replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/[\u06F0-\u06F9]/g,d=>d.charCodeAt(0)-0x6F0);
+document.addEventListener('input',e=>{const el=e.target;if(!el||el.tagName!=='INPUT'||el.type==='checkbox')return;const v=enDigits(el.value);if(v!==el.value){const c=el.selectionStart;el.value=v;try{el.setSelectionRange(c,c)}catch(_){}}},true);
+function valuate(raw){const t=T();let n=enDigits(raw||'').replace(/\D/g,'');if(n.length===9&&n[0]==='5')n='0'+n;if(n.startsWith('971')&&n.length===12)n='0'+n.slice(3);
  if(!/^05\d{8}$/.test(n)){$('verr').textContent=t.v_bad;$('vout').innerHTML='';return}$('verr').textContent='';
- if(!VM)VM=vfit();if(!VM){$('vout').innerHTML='';return}
- const {x,info}=vfeat(n),lg=x.reduce((a,v,i)=>a+v*VM.w[i],0),mid=Math.exp(lg),lo=round(mid*Math.exp(VM.lo)),hi=round(mid*Math.exp(VM.hi));
- const z=r=>r.map((v,i)=>(v-VM.mean[i])/VM.sd[i]),zx=z(x);
- const sims=VM.ns.map((m,i)=>({m,d:z(VM.X[i]).reduce((a,v,j)=>a+(v-zx[j])**2,0)})).filter(o=>o.m!==n).sort((a,b)=>a.d-b.d).slice(0,3);
- const good=sims.length===3&&sims[2].d<VD;
- const why=[];if(info.run>=3)why.push([t.f_run(info.run),1]);else if(info.mx>=3)why.push([t.f_mx(info.mx),1]);if(info.dist<=3)why.push([t.f_few(info.dist),1]);if(info.seq>=4)why.push([t.f_seq(info.seq),1]);if(info.blk)why.push([t.f_blk,1]);if(info.pal)why.push([t.f_pal,1]);if(info.alt)why.push([t.f_alt,1]);if(info.sev>=2)why.push([t.f_7(info.sev),1]);
- if(/000$/.test(n))why.push([t.f_000,1]);why.push([t.f_pre(info.p),VM.w[VPRE.indexOf(info.p)]>0?1:0]);if(why.length===1)why.unshift([t.f_mix,0]);
- const sp=Math.max(1,hi-lo),pos=Math.min(100,Math.max(0,(round(mid)-lo)/sp*100));
- $('vout').innerHTML='<div class="vres"><div class="vn" dir="ltr">'+n.slice(0,3)+' '+n.slice(3)+'</div><div class="vl">'+t.v_est+'</div><div class="vp">'+fmt(round(mid))+' '+t.v_aed+'</div><div class="vr" dir="auto">'+t.v_range(fmt(lo),fmt(hi))+'</div>'
-  +'<div class="vbar" dir="ltr"><i style="left:0;right:0;opacity:.35"></i><i style="left:25%;right:25%"></i><b style="left:'+(25+pos/2)+'%"></b></div>'
-  +'<span class="vconf'+(good?' hi':'')+'">'+(good?t.v_hi:t.v_lo)+'</span><div class="vwhy">'+why.map(([w,u])=>'<span'+(u?' class="up"':'')+'>'+esc(w)+'</span>').join('')+'</div></div>'
-  +'<div class="vsim"><h4>'+t.v_sim+'</h4>'+sims.map(o=>'<div class="row"><b dir="ltr">'+o.m.slice(0,3)+' '+o.m.slice(3)+'</b><span>'+fmt(VM.by[o.m])+' '+t.v_aed+'</span></div>').join('')+'</div><p class="vnote">'+t.v_note()+'</p>';
+ if(!VM)VM=vfit(D);if(!VM){$('vout').innerHTML='';return}
+ const r=vest(VM,n),info=r.info,A=v=>fmt(round(v))+' '+t.v_aed;
+ let label,price,sub,bar='',conf;
+ if(r.exact){const ps=r.exact.map(x=>x.price).sort((a,b)=>a-b);label=t.v_listed;price=fmt(ps[0])+' '+t.v_aed;sub=ps[ps.length-1]>ps[0]?t.v_range(fmt(ps[0]),fmt(ps[ps.length-1])):t.v_listedd;conf='<span class="vconf hi">'+t.v_onmkt+'</span>'}
+ else if(r.rare){label=t.v_rare;price=t.v_above(fmt(round(r.floor)));sub=t.v_rared;conf=''}
+ else{const lo=round(r.lo),hi=round(r.hi),mid=round(r.mid),sp=Math.max(1,hi-lo),pos=Math.min(100,Math.max(0,(mid-lo)/sp*100));
+  label=t.v_est;price=A(r.mid);sub=t.v_range(fmt(lo),fmt(hi));const good=r.top>=9&&r.sims[1].s>=9;
+  bar='<div class="vbar" dir="ltr"><i style="left:0;right:0;opacity:.35"></i><i style="left:15%;right:15%"></i><b style="left:'+(15+pos*.7)+'%"></b></div>';
+  conf=''}
+ $('vout').innerHTML='<div class="vres"><div class="vn" dir="ltr">'+n.slice(0,3)+' '+n.slice(3)+'</div><div class="vl">'+label+'</div><div class="vp">'+price+'</div><div class="vr" dir="auto">'+sub+'</div>'
+  +bar+conf+'</div>'
+  +'<div class="vsim"><h4>'+t.v_sim+'</h4>'+r.sims.slice(0,4).map(o=>'<div class="row"><b dir="ltr">'+o.m.slice(0,3)+' '+o.m.slice(3)+'</b><span>'+A(VM.price[o.m])+'</span></div>').join('')+'</div>';
 }
 let D=[],fav=new Set(store.get('favs',[])),newKeys=new Set(store.get('newKeys',[])),meta={},updErr=false;
 const saveFavs=()=>store.set('favs',[...fav]);
