@@ -680,13 +680,21 @@ const APPCFG_URL="https://raw.githubusercontent.com/UAEmirates/uae-numbers-app/m
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 let updLatest='';
-async function checkUpdate(){let cur='';try{cur=window.NativeUI&&NativeUI.version?NativeUI.version():''}catch(e){}if(!cur)return;
+// The last config is saved, so a phone that is offline still sees the blocking screen.
+const APPSTORE_URL='https://apps.apple.com/app/id6843255375';
+let updCur='',updAt=0;
+function applyUpdate(c){c=c||{};
+ if(c.min&&vcmp(updCur,c.min)<0){const lg=document.querySelector('.about .logo');$('ulogo').src=lg?lg.src:'';$('uver').textContent=T().u_ver(updCur,c.latest||c.min);$('updf').hidden=false;$('updb').hidden=true;return}
+ $('updf').hidden=true;updLatest=c.latest||'';$('updb').hidden=!(updLatest&&vcmp(updCur,updLatest)<0&&store.get('updSkip','')!==updLatest)}
+async function checkUpdate(){try{updCur=window.NativeUI&&NativeUI.version?NativeUI.version():''}catch(e){}if(!updCur)return;
+ updAt=Date.now();applyUpdate(store.get('appCfg',null));
  try{const r=await fetch(APPCFG_URL+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const c=((await r.json())||{})[IOS?'ios':'android']||{};
-  if(c.min&&vcmp(cur,c.min)<0){$('ulogo').src=logoImg?logoImg.src:'';$('uver').textContent=T().u_ver(cur,c.latest||c.min);$('updf').hidden=false;return}
-  $('updf').hidden=true;updLatest=c.latest||'';$('updb').hidden=!(updLatest&&vcmp(cur,updLatest)<0&&store.get('updSkip','')!==updLatest)}catch(e){}}
-function openStore(){const u=IOS?(window.__appLink||''):'https://play.google.com/store/apps/details?id=ae.numbers.app';if(u)location.href=u}
+  store.set('appCfg',c);applyUpdate(c)}catch(e){}}
+// Check again when the app comes back from the background (at most once a minute).
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-updAt>60000)checkUpdate()});
+function openStore(){const u=IOS?(window.__appLink||APPSTORE_URL):'https://play.google.com/store/apps/details?id=ae.numbers.app';if(u)location.href=u}
 document.addEventListener('click',e=>{if(e.target.closest('[data-upd]'))openStore()});
-$('rate_app').addEventListener('click',()=>{track('rate_tap',{platform:IOS?'ios':'android'});location.href=IOS?(window.__appLink||'https://apps.apple.com/app/id6843255375')+'?action=write-review':'https://play.google.com/store/apps/details?id=ae.numbers.app'});
+$('rate_app').addEventListener('click',()=>{track('rate_tap',{platform:IOS?'ios':'android'});location.href=IOS?(window.__appLink||APPSTORE_URL)+'?action=write-review':'https://play.google.com/store/apps/details?id=ae.numbers.app'});
 $('updx').addEventListener('click',()=>{store.set('updSkip',updLatest);$('updb').hidden=true});
 checkUpdate();
 $('vf').addEventListener('submit',e=>{e.preventDefault();valuate($('vq').value);
