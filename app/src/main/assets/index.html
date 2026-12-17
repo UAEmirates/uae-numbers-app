@@ -94,7 +94,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 .num mark{background:none;color:var(--acc);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
 .acts{display:flex;flex:none;margin:-8px -8px 0 0}
 :root[dir=rtl] .acts{margin:-8px 0 0 -8px}
-.acts .star{margin:0}
+.acts .star,:root[dir=rtl] .acts .star{margin:0;display:grid;place-items:center;font-family:Inter,system-ui,sans-serif}
 .shr{flex:none;width:44px;height:44px;border:0;background:none;cursor:pointer;color:var(--mute);display:grid;place-items:center}
 .shr svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .qhint{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px;color:var(--mute)}
