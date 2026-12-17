@@ -576,7 +576,7 @@ function card(r,s){
  '<div class="mid"><span class="price">'+(r.price==null?t.ask:fmt(r.price)+' <small>'+t.aed+'</small>')+(r.was?'<span class="was">'+fmt(r.was)+'</span>':'')+'</span>'+
  '<span class="score"><i style="--w:'+(r.score*10)+'%"></i><bdi dir="ltr">'+r.score+'/10</bdi></span></div>'+
  '<div class="tags">'+(i?'<span class="tag in">'+t.inb+'</span>':'')+(sold?'<span class="tag sold">'+t.sold+'</span>':'')+(isNew(r)&&!sold?'<span class="tag new">'+t.isnew+'</span>':'')+(sl.length>1?'<span class="tag multi">'+t.nsellers(sl.length)+'</span>':'')+(sold?sl.map(sel=>'<span class="tag"><bdi dir="ltr">'+esc(sel)+'</bdi></span>').join(''):'')+'<span class="tag '+(r.carrier==='du'?'cdu':'cet')+'">'+esc(carrier(r.carrier))+'</span><span class="tag">'+esc(t.posted(dl(r.posted_iso)||r.posted))+'</span>'+(r.hidden?'<span class="tag">'+t.hidden+'</span>':'')+'</div>'+
- (lang==='en'&&r.why?'<p class="why">'+esc(r.why)+'</p>':'')+btn+'</article>';
+ (r.why&&(lang==='en'||whyAr(r.why))?'<p class="why">'+esc(lang==='en'?r.why:whyAr(r.why))+'</p>':'')+btn+'</article>';
 }
 function render(){
  const s=st(),t=T();
@@ -713,6 +713,31 @@ $('alist').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),s
 window.openSearch=(q,max)=>{$('q').value=q||'';
  if(max){$('hi').value=max;$('lo').value=$('lo').value||''}onlyFav=false;tab('home');render();scrollTo(0,0)};
 
+// ---- Arabic "why" line: the NAS writes r.why in English; translate its known phrases ----
+const WHY_AR=[['#','$1'],['three digits','ثلاثة أرقام فقط'],['only three digits','ثلاثة أرقام فقط'],['four digits','أربعة أرقام فقط'],['mixed digits','أرقام متنوعة'],['few digits','أرقام قليلة'],['few distinct digits','أرقام قليلة'],
+['only two digits','رقمان فقط'],['two digits only','رقمان فقط'],['two digits','رقمان فقط'],['only #s and #s','فقط $1 و $2'],['only digits # and #','فقط $1 و $2'],
+['triple digit','رقم ثلاثي'],['triple #','ثلاثية $1'],['triple # run','ثلاثية $1 متتالية'],['triple # start','يبدأ بثلاثية $1'],['triple # ending','ينتهي بثلاثية $1'],['ends triple #','ينتهي بثلاثية $1'],['triple # in the middle','ثلاثية $1 في المنتصف'],['triple # then #','ثلاثية $1 ثم $2'],['triple # then triple #','ثلاثية $1 ثم ثلاثية $2'],['triple # and a hidden x digit','ثلاثية $1 ورقم مخفي'],['triple # plus a year','ثلاثية $1 مع سنة'],['triple # plus year #','ثلاثية $1 مع سنة $2'],['triple # plus the year #','ثلاثية $1 مع سنة $2'],
+['four #s','الرقم $1 أربع مرات'],['four #s run','الرقم $1 أربع مرات متتالية'],['four #s then #','الرقم $1 أربع مرات ثم $2'],['four #s between #s','الرقم $1 أربع مرات بين $2'],['four #s between # and #','الرقم $1 أربع مرات بين $2 و $3'],
+['five #s','الرقم $1 خمس مرات'],['ends five #s','ينتهي بالرقم $1 خمس مرات'],['five #s then #','الرقم $1 خمس مرات ثم $2'],['five #s then # run','الرقم $1 خمس مرات ثم $2'],['five #s between # and #','الرقم $1 خمس مرات بين $2 و $3'],['# then five #s','$1 ثم الرقم $2 خمس مرات'],
+['six #s','الرقم $1 ست مرات'],['six #s run','الرقم $1 ست مرات متتالية'],['six #s in a row','الرقم $1 ست مرات متتالية'],['many #s','الرقم $1 متكرر كثيراً'],['mostly #s','أغلبه $1'],['almost all #s','كله تقريباً $1'],['all #s','كله $1'],['repeated #s','تكرار $1'],['repeated #','تكرار $1'],
+['block repeats','مقطع متكرر'],['block said twice','مقطع مكرر مرتين'],['# said twice','$1 مكرر مرتين'],['pair repeats','زوج متكرر'],['# repeat','تكرار $1'],['# repeats','تكرار $1'],['# repeat ending','ينتهي بتكرار $1'],['# repeating pattern','نمط $1 متكرر'],['repeating # pattern','نمط $1 متكرر'],['# echo','تكرار $1'],
+['repeated # pairs','أزواج $1'],['pairs #','أزواج $1'],['paired #','أزواج $1'],['# paired pattern','أزواج $1'],['# pair','زوج $1'],['double #','زوج $1'],['double # start','يبدأ بزوج $1'],['double # ending','ينتهي بزوج $1'],
+['ends #','ينتهي بـ $1'],['# ending','ينتهي بـ $1'],['# # ending','ينتهي بـ $1 $2'],['# then # ending','$1 ثم ينتهي بـ $2'],['starts #','يبدأ بـ $1'],['# start','يبدأ بـ $1'],['# opening','يبدأ بـ $1'],['# in the middle','$1 في المنتصف'],['# inside','$1 في الوسط'],['# bookends','$1 في البداية والنهاية'],
+['straight sequence','تسلسل متتالي'],['run of #','تسلسل $1'],['# run','تسلسل $1'],['ascending # run with doubles','تسلسل تصاعدي $1 مع أزواج'],['countdown #','عد تنازلي $1'],['# countdown','عد تنازلي $1'],['# countdown pattern','عد تنازلي $1'],['# countdown start','يبدأ بعد تنازلي $1'],['# then countdown #','$1 ثم عد تنازلي $2'],
+['# rhythm','إيقاع $1'],['easy rhythm','إيقاع سهل'],['counting rhythm #','إيقاع عدّ $1'],['descending # rhythm','إيقاع تنازلي $1'],['# rhythm after the # prefix','إيقاع $1 بعد المقدمة $2'],['# pattern','نمط $1'],['alternating #','نمط متناوب $1'],['# alternating pattern','نمط متناوب $1'],
+['mirror','تناظر'],['# mirror','تناظر $1'],['# mirror pattern','تناظر $1'],['# mirrored repeat','تناظر $1'],['# mirror plus #','تناظر $1 مع $2'],['palindrome','يُقرأ من الجهتين'],['# palindrome','$1 يُقرأ من الجهتين'],
+['echoes # prefix','يكرر المقدمة $1'],['# pattern echoing prefix','نمط $1 يكرر المقدمة'],['ends # echoing # prefix','ينتهي بـ $1 ويكرر المقدمة $2'],['# round numbers','أرقام مدورة $1'],['# plus a year #','$1 مع سنة $2'],
+['# #','$1 $2'],['# # #','$1 $2 $3'],['# then #','$1 ثم $2'],['# and #','$1 و $2'],['then #','ثم $1'],['likely same as # #','غالباً نفس $1 $2'],['easy to say','سهل النطق'],['cheapest','الأرخص'],
+['hidden x digit','رقم مخفي'],['one hidden x digit','رقم واحد مخفي'],['one hidden','رقم واحد مخفي'],['one hidden digit','رقم واحد مخفي'],['one digit hidden','رقم واحد مخفي'],['last digit hidden','آخر رقم مخفي'],['carrier digit hidden','رقم الشركة مخفي'],['two hidden','رقمان مخفيان'],['two digits hidden','رقمان مخفيان'],['two hidden x digits','رقمان مخفيان'],['three digits hidden','ثلاثة أرقام مخفية'],['hidden digits','أرقام مخفية'],
+['call for price','السعر عند الطلب'],['booked by another buyer','محجوز لمشتري آخر'],['ported to e& network','منقول إلى شبكة اتصالات'],['comes with a free data plan','مع باقة إنترنت مجانية'],['comes with free internet','مع باقة إنترنت مجانية'],
+['also listed by @S at #','متوفر أيضاً عند $1 بسعر $2'],['also listed by @S at ask price','متوفر أيضاً عند $1، السعر عند الطلب'],['on a list priced # aed','ضمن قائمة بسعر $1 درهم'],['sold as a set of # for # aed','يباع ضمن مجموعة من $1 بسعر $2 درهم'],['sold as a pair with # # for #','يباع مع $1 $2 بسعر $3']
+].map(([e,a])=>{const D='((?=\\S*\\d)[\\dXx][\\d,\\-xX]*)';const re=e.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/#s/g,D+'s').replace(/#/g,D).replace(/@S/g,'(@\\S+)');return[new RegExp('^'+re+'$','i'),a]});
+const LTR=s=>'\u2066'+s+'\u2069';
+function whyAr(w){if(!w)return'';const out=[];
+ for(const part of w.split(' | '))for(let f of part.trim().replace(/\.$/,'').split(/,\s+|\.\s+|;\s+/)){
+  f=f.trim();let tail='';const pm=f.match(/^(.*?)\s*(\(posted as [^)]*\))$/i);if(pm){f=pm[1];tail=' '+LTR(pm[2].replace(/posted as\s*/i,''))}
+  const hit=WHY_AR.find(([re])=>re.test(f));if(hit){const m=f.match(hit[0]);out.push(hit[1].replace(/\$(\d)/g,(_,i)=>LTR(m[+i]))+tail)}}
+ return out.join('، ').replace(/\u2069 \u2066/g,' ')}
 // ---- Share as image ----
 const logoImg=document.querySelector('.about .logo');
 async function shareCard(r){
