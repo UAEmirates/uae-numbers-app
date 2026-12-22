@@ -1,0 +1,585 @@
+"""Daily numbers update, made to run in Docker on a Synology NAS.
+
+Every day at RUN_TIMES (Abu Dhabi time, default 12:00 and 18:00) it:
+ 1. opens Instagram in a hidden Chromium with a secondary account,
+ 2. reads the newest posts of each seller,
+ 3. asks Claude to read the numbers / prices / SOLD marks from each new post,
+ 4. merges them into data/numbers.json of the app repo (newest post wins, older than WINDOW_DAYS dropped),
+ 5. pushes the file to GitHub (the app reads it from there),
+ 6. sends a Telegram message: alerts for new 9+ numbers in budget, a short summary, or the error.
+"""
+import base64
+import datetime as dt
+import json
+import os
+import random
+import re
+import sys
+import time
+import traceback
+from zoneinfo import ZoneInfo
+
+import anthropic
+import requests
+from playwright.sync_api import sync_playwright
+
+from merge import merge
+
+E = os.environ.get
+DATA = '/data'
+TZ = ZoneInfo('Asia/Dubai')
+STATE = os.path.join(DATA, 'state.json')
+POST_LOG = os.path.join(DATA, 'archive', 'posts.jsonl')
+PROFILE = os.path.join(DATA, 'browser-profile')
+IG_APP_ID = '936619743392459'
+SELLERS = [s.strip() for s in E('SELLERS', '@050instarqam3,@050.dubai,@050numbers_,@vipnumbers05x,'
+           '@vip_numbers_055_050,@buydubai,@05050x').split(',') if s.strip()]
+REPO = E('GITHUB_REPO', 'UAEmirates/uae-numbers-app')
+BRANCH = E('GITHUB_BRANCH', 'main')
+DATA_PATH = E('DATA_PATH', 'data/numbers.json')
+MODEL = E('CLAUDE_MODEL', 'claude-opus-5-5')
+DRY = E('DRY_RUN', '0') == '1'
+MAX_IMAGES = int(E('MAX_IMAGES_PER_POST', '6'))
+FIRST_RUN_DAYS = int(E('FIRST_RUN_DAYS', '3'))
+WINDOW_DAYS = int(E('WINDOW_DAYS', '60'))      # keep numbers posted in the last N days
+BACKFILL_STEP = int(E('BACKFILL_STEP_DAYS', '10'))  # how many older days to add per run when the window grows
+
+
+def log(*a):
+    print(dt.datetime.now(TZ).strftime('%Y-%m-%d %H:%M:%S'), *a, flush=True)
+
+
+# ---------------------------------------------------------------- Telegram
+def tg(text, html=False):
+    tok, chat = E('TELEGRAM_BOT_TOKEN'), E('TELEGRAM_CHAT_ID')
+    if not tok or not chat:
+        log('telegram not set:', text)
+        return
+    try:
+        requests.post(f'https://api.telegram.org/bot{tok}/sendMessage',
+                      data={'chat_id': chat, 'text': text[:4000], 'disable_web_page_preview': 'true',
+                            **({'parse_mode': 'HTML'} if html else {})},
+                      timeout=30)
+    except Exception as e:  # never fail the run because of an alert
+        log('telegram error', e)
+
+
+# ---------------------------------------------------------------- GitHub
+def gh(method, path, **kw):
+    h = {'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}
+    if E('GITHUB_TOKEN'):
+        h['Authorization'] = 'Bearer ' + E('GITHUB_TOKEN')
+    r = requests.request(method, 'https://api.github.com' + path, headers=h, timeout=60, **kw)
+    if r.status_code >= 300:
+        raise RuntimeError(f'GitHub {method} {path}: {r.status_code} {r.text[:300]}')
+    return r.json()
+
+
+def load_numbers():
+    j = gh('GET', f'/repos/{REPO}/contents/{DATA_PATH}', params={'ref': BRANCH})
+    return json.loads(base64.b64decode(j['content'])), j['sha']
+
+
+def save_numbers(doc, sha, msg):
+    body = json.dumps(doc, ensure_ascii=False).encode()
+    gh('PUT', f'/repos/{REPO}/contents/{DATA_PATH}', json={
+        'message': msg, 'branch': BRANCH, 'sha': sha, 'content': base64.b64encode(body).decode(),
+        'committer': {'name': 'UAEmirates', 'email': '250325677+UAEmirates@users.noreply.github.com'}})
+
+
+# ---------------------------------------------------------------- Instagram
+def shortcode_ts(code):
+    """Post time from the shortcode (same trick as the README): id >> 23 = ms since 2011-08-24."""
+    a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    n = 0
+    for ch in code[:11]:
+        n = n * 64 + a.index(ch)
+    return ((n >> 23) + 1314220021721) / 1000
+
+
+def pause(a=2.5, b=6.0):
+    time.sleep(random.uniform(a, b))
+
+
+def logged_in(ctx):
+    return any(c['name'] == 'sessionid' and c['value'] for c in ctx.cookies('https://www.instagram.com'))
+
+
+def page_info(page):
+    try:
+        url = page.url.split('?')[0]
+        text = ' '.join(page.inner_text('body').split())[:400]
+        return f'{url} | {text}'
+    except Exception as e:
+        return f'(page not readable: {e})'
+
+
+CODE_INPUT = ('input[autocomplete="one-time-code"], input[name*="code" i], input[aria-label*="code" i], '
+              'input[inputmode="numeric"], input[name="verificationCode"], input[name="security_code"]')
+
+
+def tg_wait_code(minutes=15):
+    """Ask on Telegram for the Instagram security code and wait for a reply with 6-8 digits."""
+    tok, chat = E('TELEGRAM_BOT_TOKEN'), E('TELEGRAM_CHAT_ID')
+    if not tok or not chat:
+        return None
+    api = f'https://api.telegram.org/bot{tok}/'
+    try:
+        old = requests.get(api + 'getUpdates', params={'timeout': 0}, timeout=30).json().get('result', [])
+        offset = old[-1]['update_id'] + 1 if old else None
+    except Exception:
+        offset = None
+    tg('🔐 Instagram sent a security code to the second account (check its email or SMS). '
+       'Reply here with the code only, within 15 minutes.')
+    end = time.time() + minutes * 60
+    while time.time() < end:
+        try:
+            r = requests.get(api + 'getUpdates', params={'timeout': 30, 'offset': offset}, timeout=40).json()
+        except Exception:
+            time.sleep(5)
+            continue
+        for u in r.get('result', []):
+            offset = u['update_id'] + 1
+            m = u.get('message') or {}
+            if str((m.get('chat') or {}).get('id')) == str(chat):
+                code = re.sub(r'\D', '', m.get('text') or '')
+                if 6 <= len(code) <= 8:
+                    return code
+    return None
+
+
+def security_code(ctx, page):
+    """Instagram often asks a new device for a code sent by email/SMS. Ask for it on Telegram."""
+    log('no session yet, page:', page_info(page))
+    box = page.locator(CODE_INPUT).first
+    for _ in range(3):
+        try:
+            box.wait_for(state='visible', timeout=15000)
+            break
+        except Exception:
+            clicked = False
+            for name in ('Send security code', 'Send code', 'Continue', 'Next', 'Get code'):
+                b = page.get_by_role('button', name=re.compile(name, re.I))
+                if b.count():
+                    b.first.click()
+                    clicked = True
+                    log('clicked', name)
+                    pause(3, 5)
+                    break
+            if not clicked:
+                break
+    if not box.is_visible():
+        return
+    code = tg_wait_code()
+    if not code:
+        raise RuntimeError('No Instagram security code received on Telegram')
+    box.fill(code)
+    pause(0.5, 1.5)
+    box.press('Enter')
+    for _ in range(40):
+        time.sleep(1)
+        if logged_in(ctx):
+            tg('✅ Instagram login done, the update continues.')
+            return
+    for name in ('Confirm', 'Submit', 'Continue', 'Next'):
+        b = page.get_by_role('button', name=re.compile('^' + name, re.I))
+        if b.count():
+            b.first.click()
+            break
+    for _ in range(30):
+        time.sleep(1)
+        if logged_in(ctx):
+            tg('✅ Instagram login done, the update continues.')
+            return
+
+
+def login(ctx, page):
+    if logged_in(ctx):
+        return
+    sid = E('IG_SESSIONID')
+    if sid:
+        ctx.add_cookies([{'name': 'sessionid', 'value': sid, 'domain': '.instagram.com', 'path': '/',
+                          'secure': True, 'httpOnly': True}])
+        return
+    user, pw = E('IG_USERNAME'), E('IG_PASSWORD')
+    if not user or not pw:
+        raise RuntimeError('Instagram account is missing in settings.env (IG_USERNAME / IG_PASSWORD)')
+    log('logging in to Instagram as', user)
+    page.goto('https://www.instagram.com/accounts/login/?hl=en', wait_until='domcontentloaded')
+    pause()
+    for label in ('Allow all cookies', 'Decline optional cookies'):
+        b = page.get_by_role('button', name=label)
+        if b.count():
+            b.first.click()
+            pause(1, 2)
+    try:
+        pwd = page.locator('input[type="password"]').first
+        pwd.wait_for(state='visible', timeout=60000)
+        page.locator('input[name="username"], input[name="email"], input[autocomplete*="username"], '
+                     'input[type="text"], input[type="email"], input[type="tel"]').first.fill(user)
+        pause(0.5, 1.5)
+        pwd.fill(pw)
+        pause(0.5, 1.5)
+        pwd.press('Enter')
+    except Exception:
+        page.screenshot(path=os.path.join(DATA, 'login-problem.png'))
+        raise RuntimeError('Instagram login page did not show the expected fields. Screenshot: data/login-problem.png')
+    for _ in range(30):
+        time.sleep(1)
+        if logged_in(ctx):
+            break
+    if not logged_in(ctx):
+        security_code(ctx, page)
+    if not logged_in(ctx):
+        page.screenshot(path=os.path.join(DATA, 'login-problem.png'))
+        log('login page now:', page_info(page))
+        raise RuntimeError('Instagram login did not finish (wrong password or a security check). '
+                           'Page: ' + page_info(page)[:300])
+    pause()
+    for label in ('Not now', 'Not Now'):
+        b = page.get_by_role('button', name=label)
+        if b.count():
+            b.first.click()
+            break
+    log('login ok')
+
+
+FEED_JS = """async ([user, maxId, appId]) => {
+  const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+  const u = '/api/v1/feed/user/' + encodeURIComponent(user) + '/username/?count=12' + (maxId ? '&max_id=' + maxId : '');
+  const r = await fetch(u, {credentials: 'include', headers: {'X-IG-App-ID': appId, 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest'}});
+  return {status: r.status, text: await r.text()};
+}"""
+
+GRID_JS = """() => [...document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]')].map(a => {
+  const img = a.querySelector('img');
+  return {href: a.getAttribute('href'), src: img ? img.src : '', alt: img ? img.alt : ''};
+})"""
+
+
+def best(iv):
+    c = (iv or {}).get('candidates') or []
+    return max(c, key=lambda x: x.get('width', 0))['url'] if c else None
+
+
+def read_seller(page, seller, since):
+    """Posts of one seller newer than `since` (unix seconds): list of {code, ts, caption, images}."""
+    user = seller.lstrip('@')
+    page.goto(f'https://www.instagram.com/{user}/?hl=en', wait_until='domcontentloaded')
+    pause(4, 8)
+    if '/accounts/login' in page.url or '/challenge' in page.url:
+        raise RuntimeError('Instagram asked to log in again or showed a security check')
+    posts, max_id = [], None
+    for _ in range(10):  # up to ~120 posts
+        res = page.evaluate(FEED_JS, [user, max_id, IG_APP_ID])
+        if res['status'] != 200:
+            log(seller, 'feed api status', res['status'], '- using the page grid instead')
+            return read_grid(page, since)
+        j = json.loads(res['text'])
+        older = 0
+        for it in j.get('items', []):
+            ts = it.get('taken_at') or shortcode_ts(it['code'])
+            if ts < since:
+                if not it.get('timeline_pinned_user_ids'):
+                    older += 1
+                continue
+            imgs = [best(m.get('image_versions2')) for m in it.get('carousel_media') or []] \
+                or [best(it.get('image_versions2'))]
+            posts.append(dict(code=it['code'], ts=ts, caption=((it.get('caption') or {}).get('text') or ''),
+                              images=[u for u in imgs if u][:MAX_IMAGES]))
+        if older or not j.get('more_available') or not j.get('next_max_id'):
+            break
+        max_id = j['next_max_id']
+        pause()
+    return posts
+
+
+def read_grid(page, since):
+    seen, posts = set(), []
+    for _ in range(8):
+        for g in page.evaluate(GRID_JS):
+            m = re.search(r'/(?:p|reel)/([A-Za-z0-9_-]+)', g['href'])
+            if not m or m.group(1) in seen:
+                continue
+            seen.add(m.group(1))
+            ts = shortcode_ts(m.group(1))
+            if ts >= since and g['src']:
+                posts.append(dict(code=m.group(1), ts=ts, caption=g['alt'], images=[g['src']]))
+        page.mouse.wheel(0, 2500)
+        pause(2, 4)
+    return posts
+
+
+# ---------------------------------------------------------------- Claude
+SCHEMA = {
+    'type': 'object',
+    'properties': {'numbers': {'type': 'array', 'items': {
+        'type': 'object',
+        'properties': {
+            'number': {'type': 'string'},
+            'price': {'type': 'integer'},
+            'status': {'type': 'string', 'enum': ['Available', 'Sold', 'Ask price']},
+            'score': {'type': 'integer'},
+            'why': {'type': 'string'}},
+        'required': ['number', 'price', 'status', 'score', 'why'],
+        'additionalProperties': False}}},
+    'required': ['numbers'],
+    'additionalProperties': False}
+
+SYSTEM = """You read Instagram posts from UAE mobile number resellers and list every mobile number offered.
+Rules:
+- Only UAE mobile numbers: 10 digits starting 05 (050, 052, 054, 055, 056, 058). Skip car plates, landlines, the seller's own contact/WhatsApp number, and anything that is not offered for sale.
+- Write each number as "05X XXXXXXX" (prefix, space, seven digits). Digits the seller hides become X.
+- price: the asking price in AED as a whole number (20K = 20000). 0 when no price is shown.
+- status: "Sold" when marked sold, booked, reserved or taken; "Ask price" when there is no price; otherwise "Available".
+- score 1-10 for how memorable the number is for an Instagram seller: repeats, few distinct digits and a sayable rhythm score high; hidden X digits lower the score. 10 is rare (e.g. 055 5555555). Use the examples below to stay consistent.
+- why: a few English words on what makes it memorable (e.g. "Triple 6 run, 6-7-8 ending").
+- When the post lists no numbers, return an empty list. Never guess digits you cannot read."""
+
+
+def examples(rows):
+    pick, used = {}, set()
+    for x in sorted(rows, key=lambda x: (-x['score'], x['number'])):
+        if not x['hidden'] and x['number'] not in used and len(pick.get(x['score'], [])) < 2:
+            used.add(x['number'])
+            pick.setdefault(x['score'], []).append(x)
+    return '\n'.join(f"{x['number']} -> score {x['score']}: {x['why'].split(' | ')[0]}"
+                     for s in sorted(pick, reverse=True) for x in pick[s])
+
+
+def read_post(client, ctx, post, seller, ex):
+    content = []
+    for url in post['images']:
+        r = ctx.request.get(url, timeout=60000)
+        if not r.ok:
+            continue
+        mt = (r.headers.get('content-type') or 'image/jpeg').split(';')[0]
+        if mt not in ('image/jpeg', 'image/png', 'image/webp', 'image/gif'):
+            mt = 'image/jpeg'
+        content.append({'type': 'image', 'source': {'type': 'base64', 'media_type': mt,
+                                                    'data': base64.standard_b64encode(r.body()).decode()}})
+    if not content and not post['caption'].strip():
+        return []
+    when = dt.datetime.fromtimestamp(post['ts'], TZ).strftime('%Y-%m-%d')
+    content.append({'type': 'text', 'text': f"Seller {seller}, posted {when}.\nCaption:\n{post['caption'][:3000]}\n\n"
+                                            f"Score examples from the current list:\n{ex}"})
+    resp = client.beta.messages.create(
+        model=MODEL, max_tokens=16000, system=SYSTEM,
+        betas=['server-side-fallback-2026-07-01'], fallbacks='default',
+        output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': SCHEMA}},
+        messages=[{'role': 'user', 'content': content}])
+    if resp.stop_reason == 'refusal':
+        log('claude declined post', post['code'])
+        return []
+    text = next((b.text for b in resp.content if b.type == 'text'), '{"numbers": []}')
+    out = []
+    for n in json.loads(text)['numbers']:
+        d = re.sub(r'[^0-9X]', '', n['number'].upper())
+        if not re.fullmatch(r'05[0-9][0-9X]{7}', d):
+            continue
+        out.append(dict(seller=seller, number=d[:3] + ' ' + d[3:], price=max(0, n['price']) or None,
+                        status=n['status'], posted_iso=when, score=max(1, min(10, n['score'])),
+                        why=n['why'].strip()[:120] or 'Mixed digits'))
+    return out
+
+
+def log_post(post, seller, got):
+    """Remember which post each number came from, for the private archive on the NAS (numbers-dashboard)."""
+    try:
+        os.makedirs(os.path.dirname(POST_LOG), exist_ok=True)
+        with open(POST_LOG, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(dict(
+                code=post['code'], seller=seller, posted=dt.datetime.fromtimestamp(post['ts'], TZ).date().isoformat(),
+                numbers=[{k: g[k] for k in ('number', 'price', 'status', 'score', 'why')} for g in got]),
+                ensure_ascii=False) + '\n')
+    except Exception as e:  # never fail the run because of the archive
+        log('post log error', e)
+
+
+# ---------------------------------------------------------------- run
+def load_state():
+    try:
+        return json.load(open(STATE))
+    except Exception:
+        return {'seen': {}, 'last_ok': None}
+
+
+def run():
+    for k in ('ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'BUDGET_MIN', 'BUDGET_MAX'):
+        if not E(k) and not (DRY and k == 'GITHUB_TOKEN'):
+            raise RuntimeError(f'{k} is missing in settings.env')
+    bmin, bmax = int(E('BUDGET_MIN')), int(E('BUDGET_MAX'))
+    st = load_state()
+    now = time.time()
+    today = dt.datetime.now(TZ).date()
+    cutoff = (today - dt.timedelta(days=WINDOW_DAYS)).isoformat()
+    # How far back to look on Instagram this run. When the window grows (e.g. 1 -> 2 months) the older
+    # posts are read a few days at a time (BACKFILL_STEP per run) so the account does not look like a bot.
+    covered = min(WINDOW_DAYS, st.get('covered_days', 31) + BACKFILL_STEP)
+    if covered >= WINDOW_DAYS and st.get('covered_days', 0) >= WINDOW_DAYS and st.get('last_ok'):
+        back = max(3 * 86400, now - st['last_ok'] + 2 * 86400)  # normal day: only since the last run
+        month_ago = max(now - back, now - (WINDOW_DAYS + 1) * 86400)
+    else:
+        month_ago = now - (covered + 1) * 86400
+    log('reading posts from the last', round((now - month_ago) / 86400, 1), 'days; keeping', WINDOW_DAYS, 'days')
+    first = not st['seen']
+    read_from = now - FIRST_RUN_DAYS * 86400 if first else month_ago
+
+    doc, sha = load_numbers()
+    rows = doc['rows']
+    ex = examples(rows)
+    client = anthropic.Anthropic()
+    upd, problems, new_posts = [], [], 0
+
+    with sync_playwright() as p:
+        ctx = p.chromium.launch_persistent_context(
+            PROFILE, headless=True, locale='en-US', timezone_id='Asia/Dubai',
+            viewport={'width': 1280, 'height': 900},
+            user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+                       'Chrome/131.0.0.0 Safari/537.36')
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.goto('https://www.instagram.com/?hl=en', wait_until='domcontentloaded')
+        pause()
+        login(ctx, page)
+        for seller in SELLERS:
+            try:
+                posts = read_seller(page, seller, month_ago)
+            except Exception as e:
+                problems.append(f'{seller}: {e}')
+                log(seller, 'error', e)
+                if 'log in' in str(e) or 'security' in str(e):
+                    break
+                continue
+            fresh = [q for q in posts if q['code'] not in st['seen']]
+            log(seller, len(posts), 'posts in range,', len(fresh), 'not read yet')
+            for q in sorted(fresh, key=lambda q: q['ts']):
+                if q['ts'] >= read_from:
+                    try:
+                        got = read_post(client, ctx, q, seller, ex)
+                    except anthropic.APIError as e:
+                        problems.append(f'{seller} post {q["code"]}: Claude error {e}')
+                        continue
+                    upd += got
+                    if not DRY:
+                        log_post(q, seller, got)
+                    new_posts += 1
+                    log('  ', q['code'], [(g['number'], g['price'], g['status']) for g in got])
+                st['seen'][q['code']] = dt.datetime.fromtimestamp(q['ts'], TZ).date().isoformat()
+            pause(5, 12)
+        ctx.close()
+
+    rows, rep = merge(rows, upd, cutoff, bmin, bmax)
+    doc.update(rows=rows, updated=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    if DRY:
+        log('DRY_RUN: not pushing')
+        json.dump(doc, open(os.path.join(DATA, 'numbers-preview.json'), 'w'), ensure_ascii=False)
+    else:
+        save_numbers(doc, sha, f'Daily numbers update {today} (NAS)')
+        log('pushed', len(rows), 'rows')
+    # forget seen posts older than ~5 weeks
+    old = (today - dt.timedelta(days=WINDOW_DAYS + 10)).isoformat()
+    st['seen'] = {k: v for k, v in st['seen'].items() if v >= old}
+    st['last_ok'] = now
+    st['covered_days'] = max(st.get('covered_days', 0), covered)
+    json.dump(st, open(STATE, 'w'))
+
+    for x in rep['alert']:
+        tg(f"🔔 <b>New number worth a look!</b>\n\n"
+           f"📱 Number: {ltr(x['number'])}\n"
+           f"💵 Price: {x['price']:,} AED\n"
+           f"⭐ Score: {x['score']}/10\n"
+           f"🏪 Seller: {ltr(x['seller'])}\n"
+           f"📝 {esc(x['why'])}\n\n"
+           f"https://www.instagram.com/{x['seller'].lstrip('@')}/", html=True)
+    avail = len({x['number'] for x in rows if x['inrange'] and x['status'] == 'Available'})
+    msg = summary(today, new_posts, rep, avail, len(rows), problems)
+    tg(msg, html=True)
+    log(msg)
+
+
+# ---------------------------------------------------------------- Telegram summary
+def esc(t):
+    return str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+def ltr(t):
+    return esc(t)
+
+
+def window_en():
+    m = round(WINDOW_DAYS / 30)
+    return ('1 month' if m == 1 else f'{m} months') if WINDOW_DAYS % 30 == 0 else f'{WINDOW_DAYS} days'
+
+
+def price_en(p):
+    return f'{p:,} AED' if p else 'Ask price'
+
+
+def summary(today, new_posts, rep, avail, total, problems, limit=8):
+    day = today.strftime('%A %-d %B')
+    L = [f'✅ <b>Numbers update</b>{" (test, not pushed)" if DRY else ""}',
+         f'📅 {day}',
+         '',
+         f'📥 New posts: <b>{new_posts}</b>',
+         f'➕ New numbers: <b>{len(rep["added"])}</b>',
+         f'✏️ Price or status changed: <b>{len(rep["changed"])}</b>',
+         f'🗑️ Removed (older than {window_en()}): <b>{len(rep["removed"])}</b>',
+         '',
+         f'💰 Available in your budget: <b>{avail}</b>',
+         f'📋 Total in list: <b>{total}</b>']
+    if rep['added']:
+        L += ['', '<b>➕ New numbers:</b>']
+        for x in sorted(rep['added'], key=lambda x: -x['score'])[:limit]:
+            L.append(f'• {esc(x["number"])}  |  {price_en(x["price"])}  |  ⭐ {x["score"]}')
+        if len(rep['added']) > limit:
+            L.append(f'… and {len(rep["added"]) - limit} more')
+    if rep['changed']:
+        L += ['', '<b>✏️ Changes:</b>']
+        for s, n, p0, st0, p1, st1 in rep['changed'][:limit]:
+            what = f'{st0} ➡️ {st1}' if st0 != st1 else f'{price_en(p0)} ➡️ {price_en(p1)}'
+            L.append(f'• {esc(n)}  |  {what}')
+        if len(rep['changed']) > limit:
+            L.append(f'… and {len(rep["changed"]) - limit} more')
+    if problems:
+        L += ['', '<b>⚠️ Notes:</b>'] + [f'• {esc(x)}' for x in problems[:5]]
+    return '\n'.join(L)
+
+def next_run(at):
+    """at: 'HH:MM' or several separated by commas, e.g. '12:00,18:00'."""
+    now = dt.datetime.now(TZ)
+    best = None
+    for one in at.split(','):
+        h, m = map(int, one.strip().split(':'))
+        t = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        t = t if t > now else t + dt.timedelta(days=1)
+        best = t if best is None or t < best else best
+    return best
+
+
+def safe_run():
+    try:
+        run()
+    except Exception as e:
+        traceback.print_exc()
+        tg(f'❌ <b>Numbers update failed</b>\n\nReason:\n{esc(e)}', html=True)
+
+
+def main():
+    os.makedirs(DATA, exist_ok=True)
+    if '--once' in sys.argv:
+        return safe_run()
+    at = E('RUN_TIMES', '12:00,18:00')  # (old RUN_AT in settings.env is no longer used)
+    st = load_state()
+    if not st.get('last_ok') or time.time() - st['last_ok'] > 20 * 3600:
+        log('no successful run in the last 20 hours: running now')
+        safe_run()
+    while True:
+        t = next_run(at)
+        log('next run at', t.strftime('%Y-%m-%d %H:%M'), '(Abu Dhabi)')
+        while dt.datetime.now(TZ) < t:
+            time.sleep(min(300, max(1, (t - dt.datetime.now(TZ)).total_seconds())))
+        safe_run()
+
+
+if __name__ == '__main__':
+    main()
