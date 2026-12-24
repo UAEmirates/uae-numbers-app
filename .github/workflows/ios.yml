@@ -21,6 +21,16 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      # Test builds made before data/plates.json is on main read the plates list from their own branch.
+      - name: Point test builds at this branch's plates list
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        working-directory: ${{ github.workspace }}
+        run: |
+          U=https://raw.githubusercontent.com/UAEmirates/uae-numbers-app
+          if curl -sfI "$U/main/data/plates.json" >/dev/null; then echo "main has the plates list"; else
+            sed -i.bak "s#$U/main/data/plates.json#$U/$GITHUB_REF/data/plates.json#" app/src/main/assets/index.html
+            rm app/src/main/assets/index.html.bak; grep -o "const PLATES_URL=[^;]*" app/src/main/assets/index.html
+          fi
       - name: Use the newest Xcode on the runner
         run: |
           ls -d /Applications/Xcode*.app
@@ -66,6 +76,16 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      # Test builds made before data/plates.json is on main read the plates list from their own branch.
+      - name: Point test builds at this branch's plates list
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        working-directory: ${{ github.workspace }}
+        run: |
+          U=https://raw.githubusercontent.com/UAEmirates/uae-numbers-app
+          if curl -sfI "$U/main/data/plates.json" >/dev/null; then echo "main has the plates list"; else
+            sed -i.bak "s#$U/main/data/plates.json#$U/$GITHUB_REF/data/plates.json#" app/src/main/assets/index.html
+            rm app/src/main/assets/index.html.bak; grep -o "const PLATES_URL=[^;]*" app/src/main/assets/index.html
+          fi
       - name: Check the Apple secrets
         run: |
           for v in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
