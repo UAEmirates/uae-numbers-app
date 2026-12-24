@@ -1,0 +1,20 @@
+# Uses the image, settings and Instagram login of /docker/numbers-updater. All of them are mounted read-only.
+services:
+  plates-updater:
+    image: numbers-updater:latest
+    pull_policy: never
+    container_name: plates-updater
+    command: ["python", "/app/plates.py"]
+    env_file: ../numbers-updater/settings.env
+    environment:
+      - TZ=Asia/Dubai
+      - PLATES_RUN_TIMES=15:00,21:00
+    volumes:
+      - ./data:/data
+      - ./plates.py:/app/plates.py:ro
+      - ./plates_merge.py:/app/plates_merge.py:ro
+      - ../numbers-updater/updater.py:/app/updater.py:ro
+      - ../numbers-updater/merge.py:/app/merge.py:ro
+      - ../numbers-updater/data/browser-profile:/numbers-profile:ro
+    shm_size: "512mb"
+    restart: unless-stopped
