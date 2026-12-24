@@ -33,7 +33,7 @@ PATH = 'data/plates.json'
 NUMBERS_PROFILE = '/numbers-profile'
 STATE, READS, PREVIEW, SEED, RUN_NOW = (os.path.join(u.DATA, f) for f in (
     'state.json', 'archive/posts.jsonl', 'preview.json', 'seed-plates.json', 'run-now'))
-u.MAX_IMAGES = int(u.E('PLATES_MAX_IMAGES', '20'))  # price lists come as long carousels
+MAX_IMAGES = int(u.E('PLATES_MAX_IMAGES', '20'))  # price lists come as long carousels
 EM = {'AUH': 'Abu Dhabi', 'DXB': 'Dubai', 'SHJ': 'Sharjah', 'AJM': 'Ajman', 'UMQ': 'Umm Al Quwain',
       'RAK': 'Ras Al Khaimah', 'FUJ': 'Fujairah'}
 
@@ -67,6 +67,83 @@ Rules:
 - When the post has no plates, return an empty list. Never guess characters you cannot read."""
 
 
+# ---------------------------------------------------------------- Instagram
+FEED_KEY = 'xdt_api__v1__feed__user_timeline_graphql_connection'
+
+
+def feed_edges(obj):
+    """Every post inside a JSON answer of the profile page, wherever Instagram nests it."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == FEED_KEY and isinstance(v, dict):
+                yield from (e['node'] for e in v.get('edges') or [] if (e or {}).get('node'))
+            else:
+                yield from feed_edges(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from feed_edges(v)
+
+
+def read_seller(page, seller, since):
+    """Posts newer than `since`, taken from the data the profile page loads for itself: all carousel images and the
+    full caption. updater.read_seller is not used: its feed address answers 404 and its page grid has only covers."""
+    nodes, texts = {}, []
+
+    def on_response(r):
+        if '/graphql' in r.url or '/api/v1/feed/' in r.url:
+            try:
+                texts.append(r.text())
+            except Exception:
+                pass  # body already gone
+
+    def collect():
+        n = len(nodes)
+        while texts:
+            t = texts.pop(0)
+            if FEED_KEY in t:
+                for line in t.splitlines():  # some answers are several JSON documents, one per line
+                    try:
+                        nodes.update((x['code'], x) for x in feed_edges(json.loads(line)) if x.get('code'))
+                    except ValueError:
+                        pass
+        return len(nodes) - n
+
+    page.on('response', on_response)
+    try:
+        page.goto(f'https://www.instagram.com/{seller.lstrip("@")}/?hl=en', wait_until='domcontentloaded')
+        u.pause(6, 9)
+        if '/accounts/login' in page.url or '/challenge' in page.url:
+            raise RuntimeError('Instagram asked to log in again or showed a security check')
+        texts += page.evaluate("() => [...document.querySelectorAll('script[type=\"application/json\"]')].map(s => s.textContent)")
+        collect()
+        idle = 0
+        for _ in range(20):
+            last = list(nodes.values())[-24:]  # the grid is not strictly in date order, so look well past the limit
+            if idle >= 3 or (len(last) == 24 and all(ts_of(x) < since for x in last)):
+                break
+            page.mouse.wheel(0, 3000)
+            u.pause(2.5, 4.5)
+            idle = 0 if collect() else idle + 1
+    finally:
+        page.remove_listener('response', on_response)
+    if not nodes:
+        u.log(seller, 'no posts on the page:', u.page_info(page))
+        raise RuntimeError('the profile page showed no posts')
+    u.log(seller, len(nodes), 'posts seen, oldest', dt.datetime.fromtimestamp(min(map(ts_of, nodes.values())), u.TZ).date())
+    posts = []
+    for x in nodes.values():
+        if ts_of(x) >= since:
+            imgs = [u.best(m.get('image_versions2')) for m in x.get('carousel_media') or []] or [u.best(x.get('image_versions2'))]
+            posts.append(dict(code=x['code'], ts=ts_of(x), caption=(x.get('caption') or {}).get('text') or '',
+                              images=[i for i in imgs if i][:MAX_IMAGES]))
+    return posts
+
+
+def ts_of(node):
+    return node.get('taken_at') or u.shortcode_ts(node['code'])
+
+
+# ---------------------------------------------------------------- Claude
 def download(ctx, post):
     out = []
     for url in post['images']:
@@ -208,7 +285,7 @@ def run(opt):
             since = now - opt['days'] * 86400 if opt.get('days') else max(
                 min(now - 3 * 86400, last - 86400), now - u.WINDOW_DAYS * 86400)
             try:
-                posts = u.read_seller(page, seller, since)
+                posts = read_seller(page, seller, since)
             except Exception as e:
                 problems.append(f'{seller}: {e}')
                 u.log(seller, 'error', e)
