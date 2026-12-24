@@ -13,6 +13,7 @@ on:
 jobs:
   # Always: build for the simulator (no Apple account needed) and take screenshots.
   simulator:
+    if: ${{ !contains(github.event.head_commit.message, '[testflight-only]') }}
     runs-on: macos-26
     permissions:
       contents: write
@@ -59,8 +60,14 @@ jobs:
 
   # When run by hand with the Apple secrets set: sign, archive and send to TestFlight.
   testflight:
-    if: (github.event_name == 'workflow_dispatch' && inputs.testflight) || contains(github.event.head_commit.message, '[testflight]')
-    runs-on: macos-15 # macos-26 runners were not available (2026-12-24); this image also has Xcode 26
+    if: (github.event_name == 'workflow_dispatch' && inputs.testflight) || contains(github.event.head_commit.message, '[testflight')
+    # Two Mac pools, because GitHub sometimes has no free machine in one of them. Whichever finishes first uploads;
+    # the other then fails on the duplicate build number, which is harmless.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     env:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
