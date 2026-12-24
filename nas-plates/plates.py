@@ -139,6 +139,30 @@ def read_seller(page, seller, since):
     return posts
 
 
+def signed_in(page):
+    """Instagram keeps the session cookie after it ended the session, so look at the page and not at the cookie."""
+    page.goto('https://www.instagram.com/?hl=en', wait_until='domcontentloaded')
+    u.pause(5, 8)
+    return '/accounts/login' not in page.url and '/challenge' not in page.url \
+        and not page.locator('input[type="password"]').count()
+
+
+def sign_in(ctx, page):
+    if signed_in(page):
+        return
+    sid = u.E('IG_SESSIONID')
+    if sid:
+        u.log('saved login has ended, trying IG_SESSIONID from settings.env')
+        ctx.clear_cookies(name='sessionid')
+        ctx.add_cookies([{'name': 'sessionid', 'value': sid, 'domain': '.instagram.com', 'path': '/',
+                          'secure': True, 'httpOnly': True}])
+        if signed_in(page):
+            return
+    u.log('not signed in:', u.page_info(page))
+    raise RuntimeError('The Instagram login of the second account has ended. '
+                       'Put a new IG_SESSIONID in numbers-updater/settings.env.')
+
+
 def ts_of(node):
     return node.get('taken_at') or u.shortcode_ts(node['code'])
 
@@ -275,11 +299,7 @@ def run(opt):
             user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
                        'Chrome/131.0.0.0 Safari/537.36')
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.goto('https://www.instagram.com/?hl=en', wait_until='domcontentloaded')
-        u.pause()
-        if not u.logged_in(ctx) and not u.E('IG_SESSIONID'):
-            raise RuntimeError('the Instagram login of numbers-updater is not active')
-        u.login(ctx, page)
+        sign_in(ctx, page)
         for seller in SELLERS:
             last = st['last_ok'].get(seller, now - 86400)
             since = now - opt['days'] * 86400 if opt.get('days') else max(
