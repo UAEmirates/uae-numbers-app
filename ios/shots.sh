@@ -28,6 +28,10 @@ for want in "iPhone 17 Pro" "Duo"; do
     sleep 15
     xcrun simctl io "$id" screenshot "shots/$name-$1-$2-$3.png"
   done
+  xcrun simctl terminate "$id" com.dunestudio.uaenumbers 2>/dev/null || true
+  xcrun simctl launch "$id" com.dunestudio.uaenumbers -previewLang ar -previewTheme light -previewSignIn YES
+  sleep 15
+  xcrun simctl io "$id" screenshot "shots/$name-ar-light-signin.png"
   xcrun simctl shutdown "$id" || true
 done
 ls -la shots

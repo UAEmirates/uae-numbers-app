@@ -14,7 +14,12 @@ jobs:
   # Always: build for the simulator (no Apple account needed) and take screenshots.
   simulator:
     if: ${{ !contains(github.event.head_commit.message, '[testflight-only]') }}
-    runs-on: macos-26
+    # Two Mac pools, because GitHub sometimes has no free machine in one of them.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: write
     defaults:
@@ -49,7 +54,7 @@ jobs:
         run: ./shots.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: iphone-screenshots
+          name: iphone-screenshots-${{ matrix.os }}
           path: ios/shots/
       - name: Keep the screenshots on the ios-screenshots branch
         run: |
@@ -124,6 +129,18 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" MARKETING_VERSION="1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO archive | tail -40
           test ${PIPESTATUS[0]} -eq 0
+          # The export keeps only the entitlements it finds in the archive, so put Sign in with Apple there.
+          codesign -f -s - --entitlements UAENumbers/UAENumbers.entitlements "$RUNNER_TEMP/UAENumbers.xcarchive/Products/Applications/UAENumbers.app"
+      - name: Check that the signed app keeps Sign in with Apple
+        run: |
+          KEY="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          sed "s/TEAM_ID/$TEAM_ID/; s/<string>upload</<string>export</" ExportOptions.plist > "$RUNNER_TEMP/CheckOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/UAENumbers.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/CheckOptions.plist" -exportPath "$RUNNER_TEMP/check" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          cd "$RUNNER_TEMP/check" && unzip -q ./*.ipa
+          codesign -d --entitlements - --xml Payload/UAENumbers.app | grep -q com.apple.developer.applesignin
       - name: Upload to TestFlight
         run: |
           KEY="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"

@@ -5,6 +5,7 @@ import UserNotifications
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        Accounts.configure()
         UNUserNotificationCenter.current().delegate = self
         Alerts.register()
         Alerts.schedule()

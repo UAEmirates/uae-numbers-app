@@ -64,7 +64,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG=test-plates
-          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --target "$GITHUB_SHA" --title "Test build: car plates" --notes "Android test APK for checking a change before it ships."
-          cp UAE-Numbers.apk UAE-Numbers-plates-test.apk
-          gh release upload $TAG UAE-Numbers-plates-test.apk --clobber
+          TAG=test-signin
+          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --target "$GITHUB_SHA" --title "Test build: sign-in" --notes "Android test APK for checking a change before it ships."
+          cp UAE-Numbers.apk UAE-Numbers-signin-test.apk
+          gh release upload $TAG UAE-Numbers-signin-test.apk --clobber

@@ -37,11 +37,23 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private boolean loaded = false;
     private String pendingSearch = null;
+    private Accounts accounts;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
+        accounts = new Accounts(this, new Accounts.Page() {
+            @Override
+            public void auth(JSONObject message) {
+                web.evaluateJavascript("window.__auth&&window.__auth(" + message + ")", null);
+            }
+
+            @Override
+            public void token(int id, String token) {
+                web.evaluateJavascript("window.__token&&window.__token(" + id + "," + (token == null ? "null" : JSONObject.quote(token)) + ")", null);
+            }
+        });
         root = new FrameLayout(this);
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -129,6 +141,42 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        // Accounts: the answers come back through window.__auth and window.__token.
+        @JavascriptInterface
+        public boolean canSignIn() {
+            return accounts.enabled();
+        }
+
+        @JavascriptInterface
+        public void authState() {
+            runOnUiThread(accounts::state);
+        }
+
+        @JavascriptInterface
+        public void signIn(String provider) {
+            runOnUiThread(() -> accounts.signIn(provider));
+        }
+
+        @JavascriptInterface
+        public void signOut() {
+            runOnUiThread(accounts::signOut);
+        }
+
+        @JavascriptInterface
+        public void reauth() {
+            runOnUiThread(accounts::reauth);
+        }
+
+        @JavascriptInterface
+        public void deleteUser() {
+            runOnUiThread(accounts::deleteUser);
+        }
+
+        @JavascriptInterface
+        public void getToken(int id) {
+            runOnUiThread(() -> accounts.token(id));
         }
 
         /** Saves the alert rules (JSON array) for the background check and schedules or cancels it. */

@@ -388,12 +388,44 @@ header{padding-top:var(--sat)}
 .pfoot{position:absolute;z-index:4;left:16px;right:16px;bottom:var(--tabgap);max-width:640px;margin-inline:auto;border-radius:34px;padding:9px}
 .pfoot>div{padding-inline-start:12px}
 .pfoot .wa{border-radius:25px;min-height:50px;box-shadow:inset 0 0 0 1px var(--edge)}
+/* ---- Sign-in page, account card in Settings ---- */
+.signin{position:fixed;inset:0;z-index:99;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 24px) 28px calc(env(safe-area-inset-bottom,0px) + 14px);text-align:center;overflow-y:auto}
+.signin[hidden],.acct[hidden],.accl[hidden],.sierr[hidden],.nudge[hidden]{display:none}
+.signin .top{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 0}
+.signin .top img{width:112px;height:112px;border-radius:27px;box-shadow:0 8px 24px rgb(0 0 0/.12);margin-bottom:28px}
+.signin h1{margin:0;font:700 32px/1.35 "IBM Plex Sans Arabic","Inter Tight",sans-serif}
+.signin .top p{margin:6px 0 0;color:var(--mute);font-size:13px}
+.sibs{display:flex;flex-direction:column;gap:12px;width:100%;max-width:360px}
+.sib{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;border-radius:26px;border:0;padding:0 18px;cursor:pointer;font:600 18px Inter,"IBM Plex Sans Arabic",sans-serif}
+.sib svg{width:21px;height:21px;flex:none;stroke:none}
+.sib.g{background:light-dark(#fff,#131314);color:light-dark(#1f1f1f,#e3e3e3);box-shadow:inset 0 0 0 1px light-dark(#747775,#8e918f)}
+.sib.a{background:light-dark(#000,#fff);color:light-dark(#fff,#000)}.sib.a svg{fill:currentColor;margin-top:-3px}
+.sib:disabled{opacity:.5}
+.guest{margin-top:4px;min-height:44px;padding:0 20px;border:0;background:none;color:var(--mute);font:500 12.5px Inter,"IBM Plex Sans Arabic",sans-serif;cursor:pointer}
+.sierr{margin:10px 0 0;color:var(--red);font-size:14px;line-height:1.5}
+.acct{background:light-dark(#fff,#242822);border-radius:16px;padding:16px;margin-top:4px}
+.acct .t{margin:0;font-weight:600;font-size:16px}.acct .d{margin:4px 0 14px;color:var(--mute);font-size:14px;line-height:1.6}
+.acct .sibs{max-width:none}.acct .sib{min-height:48px;font-size:17px}
+.acct .me{display:flex;align-items:center;gap:12px}
+.acct .av{width:46px;height:46px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;font-weight:700;font-size:19px;flex:none}
+.acct .me div{min-width:0}.acct .me b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acct .me small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.acct .sy{margin:14px 0 0;padding-top:13px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.accl{display:flex;margin-top:10px;background:light-dark(#fff,#242822);border-radius:16px;overflow:hidden}
+.accl button{flex:1;min-height:50px;border:0;background:none;color:var(--ink);font:600 15px Inter,"IBM Plex Sans Arabic",sans-serif;cursor:pointer}.accl button+button{color:var(--red);border-inline-start:1px solid var(--line)}
+#acsh{z-index:70}#acsh .msg{margin:4px 0 18px;color:var(--mute);font-size:15px;line-height:1.7}
+.nudge{position:fixed;z-index:45;inset-inline:16px;bottom:calc(var(--tabh) + 14px);max-width:460px;margin-inline:auto;display:flex;align-items:center;gap:8px;background:var(--card);color:var(--ink);border-radius:18px;box-shadow:0 8px 28px rgb(0 0 0/.2);padding:10px 14px;font-size:14px;line-height:1.5}
+.nudge span{flex:1}.nudge .go{min-height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--acc);color:var(--on-acc);font:600 14px Inter,"IBM Plex Sans Arabic",sans-serif;cursor:pointer;flex:none}
 </style>
 </head><body data-sec="num">
 <div class="sfade"></div>
 
 <div class="updf" id="updf" hidden><img id="ulogo" alt=""><h2 data-t="u_req"></h2><p data-t="u_reqd"></p><span class="v" id="uver"></span><button class="go" type="button" data-upd data-t="u_now"></button></div>
 <div class="splash" id="splash"><img id="slogo" alt=""></div>
+<div class="signin" id="signin" role="dialog" aria-modal="true" aria-labelledby="si_h" hidden>
+<div class="top"><img id="silogo" alt=""><h1 id="si_h" data-t="app"></h1><p id="siver"></p></div>
+<div class="sibs"><button class="sib g" type="button" data-si="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span data-t="si_g"></span></button><button class="sib a" type="button" data-si="apple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span data-t="si_a"></span></button></div><p class="sierr" role="alert" hidden></p>
+<button class="guest" id="siguest" type="button" data-t="si_guest"></button>
+</div>
 <div class="welcome" id="welcome" hidden>
 <img id="wlogo" alt="">
 <h1>UAE Numbers</h1>
@@ -494,6 +526,10 @@ header{padding-top:var(--sat)}
 
 <div class="sheet pg" id="settings" hidden><div role="dialog" aria-modal="true" aria-labelledby="st_h">
 <div class="sh"><h3 id="st_h" data-t="settings"></h3><button class="ib" data-close type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="acbox" hidden><div class="grp" data-t="ac_h"></div>
+<div class="acct" id="acout"><p class="t" data-t="ac_t"></p><p class="d" data-t="ac_d"></p><div class="sibs"><button class="sib g" type="button" data-si="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span data-t="si_g"></span></button><button class="sib a" type="button" data-si="apple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span data-t="si_a"></span></button></div><p class="sierr" role="alert" hidden></p></div>
+<div class="acct" id="acin" hidden><div class="me"><span class="av" id="acav" aria-hidden="true"></span><div><b id="acname" dir="auto"></b><small id="acby"></small></div></div><p class="sy" id="acsy" role="status"></p></div>
+<div class="accl" id="acbtns" hidden><button type="button" data-ac="out" data-t="ac_out"></button><button type="button" data-ac="del" data-t="ac_del"></button></div></div>
 <div class="grp" data-t="language"></div>
 <div class="seg" id="seg_lang"><button type="button" data-v="en">English</button><button type="button" data-v="ar">العربية</button></div>
 <div class="grp" data-t="appearance"></div>
@@ -502,6 +538,12 @@ header{padding-top:var(--sat)}
 <button class="link" id="open_about" type="button"><span data-t="about"></span><span>›</span></button>
 </div></div>
 
+<div class="nudge" id="nudge" hidden><span data-t="si_nudge"></span><button class="go" id="nudgego" type="button" data-t="si_in"></button><button class="ib" id="nudgex" type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="sheet" id="acsh" hidden><div role="dialog" aria-modal="true" aria-labelledby="acsh_h">
+<div class="sh"><h3 id="acsh_h"></h3><button class="ib" data-close type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<p class="msg" id="acsh_d"></p><p class="sierr" id="acsh_e" role="alert" hidden></p>
+<div class="cta"><button class="b" data-close type="button" data-t="ac_cancel"></button><button class="a" id="acgo" type="button"></button></div>
+</div></div>
 <div class="sheet" id="emsh" hidden><div role="dialog" aria-modal="true" aria-labelledby="em_h">
 <div class="sh"><h3 id="em_h" data-t="p_pick"></h3><button class="ib" data-close type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="eg" id="emgrid"></div>
@@ -671,7 +713,7 @@ function markNum(num,m){
   o+=esc(ch);if(isD)i++;if(open&&i>=b){o+='</mark>';open=false}}
  return o+(open?'</mark>':'');
 }
-const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(store.onset)store.onset(k)}};
 // ---- Anonymous usage stats (Aptabase: no account, no device id, no IP stored; session id resets after 1 hour idle) ----
 const AB_KEY='A-EU-0066596640'; // Aptabase App Key, e.g. A-EU-1234567890 (empty = stats off)
 const AB_URL=AB_KEY.startsWith('A-US-')?'https://us.aptabase.com/api/v0/event':'https://eu.aptabase.com/api/v0/event';
@@ -772,6 +814,7 @@ function applyLang(){
  let ver='';try{ver=window.NativeUI&&NativeUI.version?NativeUI.version():''}catch(e){}$('ver').textContent=ver?T().version(ver):'';
  $('reload').setAttribute('aria-label',T().refresh);$('sorts').setAttribute('aria-label',T().s_best);
  document.title=T().app;try{window.NativeUI&&NativeUI.setLang(lang)}catch(e){}
+ $('siver').textContent=ver?T().version(ver):'';drawAcct();
  setup();setupP();showUpd();applyTheme();render();renderAlerts();drawVal();if(pOpen){const r=PD.find(r=>pk(r)===pOpen);if(r)drawPlate(r)}
 }
 function setup(){
@@ -861,7 +904,7 @@ window.refresh=async function(auto){
 };
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 function shut(el){if(el.hidden||el.classList.contains('closing'))return;if(RM.matches){el.hidden=true;return}el.classList.add('closing');setTimeout(()=>{el.hidden=true;el.classList.remove('closing')},200)}
-window.goBack=()=>{if(!$('updf').hidden)return false;if(!$('platesh').hidden){closePlate();return true}for(const id of ['emsh','aboutsh','sortsh'])if(!$(id).hidden){shut($(id));return true}if(curTab!=='home'){tab('home');return true}const f=$('f');if(!f.hidden){shut(f);$('more').setAttribute('aria-expanded',false);return true}if(!$('pf').hidden){closePF();return true}return false};
+window.goBack=()=>{if(!$('updf').hidden)return false;if(!$('platesh').hidden){closePlate();return true}if(!$('signin').hidden){closeSignin();return true}for(const id of ['acsh','emsh','aboutsh','sortsh'])if(!$(id).hidden){shut($(id));return true}if(curTab!=='home'){tab('home');return true}const f=$('f');if(!f.hidden){shut(f);$('more').setAttribute('aria-expanded',false);return true}if(!$('pf').hidden){closePF();return true}return false};
 const openF=()=>{const f=$('f');f.hidden=false;$('more').setAttribute('aria-expanded',true);$('lo').focus()};
 $('setb').addEventListener('click',openF);
 const closeF=()=>{const f=$('f');if(f.hidden)return;{const s=st();track('filters',{pattern:$('pat').value==='custom'?$('patc').value:$('pat').value,carrier:s.car,seller:s.sel,min_score:s.min,budget_from:s.has?s.lo:'',budget_to:s.has&&s.hi<1e9?s.hi:''})}shut(f);$('more').setAttribute('aria-expanded',false)};
@@ -888,7 +931,7 @@ $('tabbar').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');
 addEventListener('scroll',()=>document.documentElement.classList.toggle('stuck',scrollY>90),{passive:true});
 // ---- Native glass tab bar (iOS 26+): the app draws it, this page tells it what to show ----
 if(window.__nativeTabs){document.documentElement.classList.add('ntab');
- const over=['updf','splash','welcome','sortsh','emsh','platesh','aboutsh'].map($).filter(Boolean);let last='';
+ const over=['updf','splash','welcome','signin','acsh','sortsh','emsh','platesh','aboutsh'].map($).filter(Boolean);let last='';
  const send=()=>{const m={rtl:document.documentElement.dir==='rtl',
    show:!over.some(e=>e.isConnected&&!e.hidden&&!/closing|out/.test(e.className)),
    tabs:[...document.querySelectorAll('#tabbar [data-tab]')].map(b=>{const n=b.querySelector('.bdg'),d=b.querySelector('.dot');
@@ -1224,6 +1267,95 @@ let SHARE_STYLE='sand';
 window.__shareStyle=v=>{SHARE_STYLE=v};
 $('grid').addEventListener('click',e=>{const b=e.target.closest('[data-share]');if(!b)return;const r=D.find(r=>key(r)===b.dataset.share);if(r){track('share_number',numProps(r));shareCard(r)}});
 $('grid').addEventListener('click',e=>{const a=e.target.closest('a.wa');if(!a)return;const s=a.closest('.card').querySelector('.star'),k=s&&s.dataset.k,r=k&&(byKey[k]||D.find(r=>key(r)===k));track('whatsapp_tap',{...numProps(r),seller:a.dataset.s})});
+
+// ==== Accounts: sign in with Google or Apple, favorites and settings kept in the person's own Firestore document ====
+// The app (Swift / Java) does the sign-in with Firebase Auth and answers through window.__auth and window.__token.
+Object.assign(L.en,{si_g:'Sign in with Google',si_a:'Sign in with Apple',si_guest:'Continue as guest',si_in:'Sign in',si_nudge:'Sign in to keep your favorites on any device.',
+ ac_h:'Account',ac_t:'Save your favorites and settings',ac_d:'Sign in to find them on any device.',ac_by:p=>'Signed in with '+p,ac_none:'Your account',ac_out:'Sign out',ac_del:'Delete account',ac_cancel:'Cancel',
+ ac_ok:'Favorites and settings are saved',ac_busy:'Saving…',ac_wait:'Not saved yet. The app will try again when you are online.',
+ ac_outd:'Your favorites, alerts and budget stay saved in your account and are removed from this device. Sign in again to get them back.',
+ ac_deld:'This permanently deletes your account and everything saved in it. Favorites on this device stay. You will be asked to sign in once more to confirm.',
+ e_net:'No connection. Check your internet and try again.',e_other:'That did not work. Please try again.',e_exists:'This email already has an account with another sign-in button. Use the one you signed in with before.'});
+Object.assign(L.ar,{si_g:'تسجيل الدخول باستخدام Google',si_a:'تسجيل الدخول باستخدام Apple',si_guest:'الاستمرار كضيف',si_in:'تسجيل الدخول',si_nudge:'سجّل دخولك لتبقى مفضلتك معك على أي جهاز.',
+ ac_h:'الحساب',ac_t:'احفظ مفضلتك وإعداداتك',ac_d:'سجّل دخولك لتجدها على أي جهاز.',ac_by:p=>'الدخول عن طريق '+p,ac_none:'حسابك',ac_out:'تسجيل الخروج',ac_del:'حذف الحساب',ac_cancel:'إلغاء',
+ ac_ok:'المفضلة والإعدادات محفوظة',ac_busy:'جاري الحفظ…',ac_wait:'لم تُحفظ بعد. سيحاول التطبيق مرة أخرى عند توفر الإنترنت.',
+ ac_outd:'تبقى مفضلتك وتنبيهاتك وميزانيتك محفوظة في حسابك، وتُزال من هذا الجهاز. سجّل دخولك مرة أخرى لتعود إليك.',
+ ac_deld:'يُحذف حسابك وكل ما حُفظ فيه نهائياً. المفضلة على هذا الجهاز تبقى. سيُطلب منك تسجيل الدخول مرة أخرى للتأكيد.',
+ e_net:'لا يوجد اتصال. تأكد من الإنترنت وحاول مرة أخرى.',e_other:'لم تنجح العملية. حاول مرة أخرى.',e_exists:'هذا البريد مسجّل بزر الدخول الآخر. استخدم الزر الذي سجّلت به من قبل.'});
+let acct=store.get('acct',null),syState='ok',acBusy=false,acAct='',applying=false;
+function canSign(){try{return !!window.__signIn||!!(window.NativeUI&&NativeUI.canSignIn&&NativeUI.canSignIn())}catch(e){return false}}
+function siErr(c){document.querySelectorAll('.sierr').forEach(e=>{e.hidden=!c;e.textContent=c?T()['e_'+c]||T().e_other:''})}
+function siBusy(b){acBusy=b;document.querySelectorAll('.sib,#acgo').forEach(x=>x.disabled=b)}
+function openSignin(){siErr('');$('nudge').hidden=true;$('silogo').src=logoImg?logoImg.src:'';$('signin').hidden=false}
+function closeSignin(){$('signin').hidden=true;store.set('siDue',false)}
+function drawAcct(){const t=T(),on=!!acct;$('acout').hidden=on;$('acin').hidden=$('acbtns').hidden=!on;$('nudgex').setAttribute('aria-label',t.ac_cancel);if(!on)return;
+ const n=acct.name||acct.email||t.ac_none;$('acname').textContent=n;$('acav').textContent=[...n][0].toUpperCase();$('acby').textContent=t.ac_by(acct.provider==='apple'?'Apple':'Google');$('acsy').textContent=t['ac_'+syState]}
+const setSy=v=>{syState=v;drawAcct()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-si]');if(!b||acBusy)return;siErr('');siBusy(true);try{NativeUI.signIn(b.dataset.si)}catch(x){siBusy(false);siErr('other')}});
+$('siguest').addEventListener('click',()=>{if(!acBusy)closeSignin()});
+$('nudgego').addEventListener('click',openSignin);$('nudgex').addEventListener('click',()=>{$('nudge').hidden=true});
+$('acbtns').addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!b)return;acAct=b.dataset.ac;const t=T();siErr('');$('acsh_h').textContent=$('acgo').textContent=t['ac_'+acAct];$('acsh_d').textContent=t['ac_'+acAct+'d'];$('acsh').hidden=false});
+$('acgo').addEventListener('click',async()=>{if(acBusy)return;siErr('');siBusy(true);
+ if(acAct==='del'){try{NativeUI.reauth()}catch(e){siBusy(false);siErr('other')}return}
+ if(!await syncNow()){siBusy(false);siErr('net');return} // nothing leaves this phone before it is safe in the account
+ leave();apply3({favs:[],pfavs:[],alerts:[],bud:null,pbud:null});try{NativeUI.signOut()}catch(e){}siBusy(false);shut($('acsh'))});
+function leave(){clearTimeout(syT);acct=null;store.set('acct',null);store.set('syncBase',null);drawAcct()}
+// From the app: {init,user} at start, {user} after sign-in, {reauthed} and {deleted} while deleting, {error:'cancel'|'net'|'exists'|'other'}.
+window.__auth=async m=>{
+ if(m.error){siBusy(false);siErr(m.error==='cancel'?'':m.error);return}
+ if(m.reauthed){try{await docDelete();NativeUI.deleteUser()}catch(e){siBusy(false);siErr('net')}return}
+ if(m.deleted){leave();siBusy(false);shut($('acsh'));return}
+ if(!m.user){if(acct)leave();return}
+ const same=acct&&acct.uid===m.user.uid;acct={...(same?acct:{}),...m.user};store.set('acct',acct);
+ if(!same)store.set('syncBase',null);
+ if(!m.init){siBusy(false);siErr('');closeSignin()}
+ drawAcct();syncNow()};
+// ---- Sync: three-way merge between this phone, the last synced copy and the account, so changes made on two devices both survive ----
+const SYNCED=new Set(['favs','pfavs','alerts','budget','pbudget','lang','theme']);
+let syT=0,syRun=null,syAgain=false,tokN=0;const toks={};
+store.onset=k=>{if(applying||!SYNCED.has(k))return;
+ if(!acct&&(k==='favs'||k==='pfavs')&&(fav.size||pfav.size)&&canSign()&&!store.get('siNudged',false)){store.set('siNudged',true);$('nudge').hidden=false;setTimeout(()=>{$('nudge').hidden=true},9000)}
+ if(acct){clearTimeout(syT);syT=setTimeout(syncNow,1500)}};
+window.__token=(id,t)=>{const f=toks[id];delete toks[id];if(f)f(t)};
+const token=()=>new Promise((ok,no)=>{const id=++tokN;toks[id]=t=>t?ok(t):no(new Error('no token'));setTimeout(()=>window.__token(id,null),20000);NativeUI.getToken(id)});
+async function doc(method,q,body){const r=await fetch('https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(acct.project)+'/databases/(default)/documents/users/'+encodeURIComponent(acct.uid)+(q||''),
+ {method,cache:'no-store',headers:{Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:body&&JSON.stringify(body)});return r}
+async function docDelete(){clearTimeout(syT);if(syRun)await syRun;const r=await doc('DELETE');if(!r.ok&&r.status!==404)throw new Error('delete '+r.status);store.set('syncBase',null)}
+const cleanBud=b=>b&&(b.lo||b.hi)?{lo:String(b.lo||''),hi:String(b.hi||'')}:null;
+const cleanAl=a=>({id:String(a.id),q:a.q||'',re:a.re||'',max:+a.max||0,label:a.label||''});
+const local3=()=>({favs:[...fav].sort(),pfavs:[...pfav].sort(),alerts:alerts.map(cleanAl),bud:cleanBud(store.get('budget',null)),pbud:cleanBud(store.get('pbudget',null)),lang,theme});
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function merge3(base,mine,theirs){if(!theirs)return mine;const first=!base,b=base||{};
+ const set=(k,id)=>{const was=new Set((b[k]||[]).map(id)),now=new Set((mine[k]||[]).map(id)),out=new Map();
+  for(const x of theirs[k]||[])if(!was.has(id(x))||now.has(id(x)))out.set(id(x),x);
+  for(const x of mine[k]||[])if(!was.has(id(x)))out.set(id(x),x);
+  return [...out.values()]};
+ const one=k=>first?(theirs[k]||mine[k]):eq(mine[k],b[k])?theirs[k]:mine[k];
+ const same=x=>x,al=set('alerts',a=>first?a.q+'|'+a.max:a.id).sort((x,y)=>x.id<y.id?-1:1);
+ return{favs:set('favs',same).sort(),pfavs:set('pfavs',same).sort(),alerts:al,bud:one('bud')||null,pbud:one('pbud')||null,lang:first?mine.lang:one('lang'),theme:one('theme')}}
+function apply3(d){applying=true;try{
+ fav.clear();d.favs.forEach(k=>fav.add(k));saveFavs();pfav.clear();d.pfavs.forEach(k=>pfav.add(k));store.set('pfavs',[...pfav]);
+ alerts=d.alerts.map(cleanAl);syncAlerts();
+ for(const [k,v,a,b] of [['budget',d.bud,'lo','hi'],['pbudget',d.pbud,'plo','phi']]){store.set(k,v);$(a).value=v?v.lo:'';$(b).value=v?v.hi:''}
+ if(d.theme&&d.theme!==theme){theme=d.theme;store.set('theme',theme);applyTheme()}
+ if((d.lang==='ar'||d.lang==='en')&&d.lang!==lang){lang=d.lang;store.set('lang',lang);applyLang()}else{render();renderAlerts()}
+ }finally{applying=false}}
+function syncNow(){clearTimeout(syT);syT=0;if(!acct)return Promise.resolve(false);if(syRun){syAgain=true;return syRun}
+ setSy('busy');const uid=acct.uid;
+ return syRun=(async()=>{let ok=false;try{
+  for(let i=0;i<4&&!ok;i++){
+   const g=await doc('GET');if(!g.ok&&g.status!==404)throw new Error('read '+g.status);
+   const j=g.ok?await g.json():null;let cloud=null;if(j&&j.fields&&j.fields.data)cloud=JSON.parse(j.fields.data.stringValue);
+   if(!acct||acct.uid!==uid)return false;
+   const snap=local3(),m=merge3(store.get('syncBase',null),snap,cloud);
+   if(!eq(m,cloud)){const p=await doc('PATCH','?'+(j?'currentDocument.updateTime='+encodeURIComponent(j.updateTime):'currentDocument.exists=false'),{fields:{v:{integerValue:'1'},data:{stringValue:JSON.stringify(m)}}});
+    if(!p.ok){if([400,409,412].includes(p.status)&&i<3)continue;throw new Error('write '+p.status)}}
+   if(!acct||acct.uid!==uid)return false;
+   const now=local3(),fin=merge3(snap,now,m);store.set('syncBase',m);if(!eq(fin,now))apply3(fin);if(!eq(fin,m))syAgain=true;ok=true}
+  }catch(e){}finally{syRun=null}
+  if(acct)setSy(ok?'ok':'wait');if(syAgain){syAgain=false;if(ok)return syncNow()}return ok})()}
+addEventListener('online',()=>{if(acct)syncNow()});
+document.addEventListener('visibilitychange',()=>{if(!acct)return;if(document.visibilityState==='visible'||syT)syncNow()});
 setSec(sec);
 {const c=store.get('pdata',null);if(c)applyP(c,false)}
 const cached=store.get('data',null);
@@ -1232,7 +1364,9 @@ applyLang();
 // First launch: full-screen language choice (skipped for people who already used the app)
 if(!store.get('lang',null)&&!cached){$('wlogo').src=logoImg?logoImg.src:'';$('welcome').hidden=false}
 {const sp=$('splash');if(RM.matches||!$('welcome').hidden){sp.remove()}else{$('slogo').src=logoImg?logoImg.src:'';setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),300)},650)}}
-$('welcome').addEventListener('click',e=>{const b=e.target.closest('[data-wl]');if(!b)return;lang=b.dataset.wl;store.set('lang',lang);applyLang();$('welcome').hidden=true});
+$('welcome').addEventListener('click',e=>{const b=e.target.closest('[data-wl]');if(!b)return;lang=b.dataset.wl;store.set('lang',lang);applyLang();$('welcome').hidden=true;if(canSign()&&!acct){store.set('siDue',true);openSignin()}});
+if($('welcome').hidden&&store.get('siDue',false)&&canSign()&&!acct)openSignin();
+if(canSign()){$('acbox').hidden=false;try{NativeUI.authState()}catch(e){}}
 window.refresh(false);
 track('app_open',{platform:/iPhone|iPad|Mac/.test(navigator.userAgent)?'ios':'android',lang,theme,favorites:fav.size,alerts:alerts.length});
 }

@@ -86,12 +86,16 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if let y = UserDefaults.standard.string(forKey: "previewScroll").flatMap(Int.init) {
             preview += "addEventListener('load',()=>setTimeout(()=>scrollTo(0,\(y)),6000));"
         }
+        // -previewSignIn YES shows the sign-in page in screenshots, also before Firebase is set up.
+        let showSignIn = UserDefaults.standard.bool(forKey: "previewSignIn")
+        if showSignIn { preview += "try{localStorage.setItem('siDue','true')}catch(e){}" }
         return """
         (function(){
           \(preview)
           const post=(op,args)=>{try{webkit.messageHandlers.native.postMessage({op,args})}catch(e){}};
           window.__canNotify=false;
           window.__nativeTabs=\(GlassTabs.available);
+          window.__signIn=\(Accounts.enabled || showSignIn);
           window.__appLink=\(jsString(link));
           window.NativeUI={
             version:()=>\(jsString(version)),
@@ -101,7 +105,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             canNotify:()=>window.__canNotify,
             shareImage:(b64,text,name)=>post('shareImage',[b64,text,name]),
             setBars:(css,dark)=>post('setBars',[css,!!dark]),
-            setTabs:j=>post('setTabs',[j])
+            setTabs:j=>post('setTabs',[j]),
+            authState:()=>post('authState',[]),
+            signIn:p=>post('signIn',[p]),
+            signOut:()=>post('signOut',[]),
+            reauth:()=>post('reauth',[]),
+            deleteUser:()=>post('deleteUser',[]),
+            getToken:id=>post('getToken',[id])
           };
         })();
         """
@@ -127,9 +137,35 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if let j = args.first as? String, let state = try? JSONDecoder().decode(GlassTabs.State.self, from: Data(j.utf8)) {
                 tabs?.apply(state)
             }
+        case "authState":
+            sendAuth(Accounts.shared.state())
+        case "signIn":
+            guard let provider = args.first as? String else { return }
+            Task { sendAuth(await Accounts.shared.signIn(provider, from: self), everywhere: true) }
+        case "signOut":
+            Accounts.shared.signOut()
+            sendAuth(["user": NSNull()], everywhere: true)
+        case "reauth":
+            Task { sendAuth(await Accounts.shared.reauth(from: self)) }
+        case "deleteUser":
+            Task { sendAuth(await Accounts.shared.deleteUser(), everywhere: true) }
+        case "getToken":
+            guard let id = args.first as? Int else { return }
+            Task {
+                let (token, gone) = await Accounts.shared.token()
+                _ = try? await web.evaluateJavaScript("window.__token(\(id),\(token.map(Self.jsString) ?? "null"));0")
+                if gone { sendAuth(["user": NSNull()], everywhere: true) }
+            }
         default:
             break
         }
+    }
+
+    /// Answers the page. Sign-in, sign-out and deletion also reach the app's other windows; errors stay in this one.
+    private func sendAuth(_ message: [String: Any], everywhere: Bool = false) {
+        guard let data = try? JSONSerialization.data(withJSONObject: message), let json = String(data: data, encoding: .utf8) else { return }
+        let targets = everywhere && message["error"] == nil ? Self.live.allObjects : [self]
+        for c in targets { c.web.evaluateJavaScript("window.__auth&&window.__auth(\(json));0") }
     }
 
     private func setBars(css: String, dark: Bool) {

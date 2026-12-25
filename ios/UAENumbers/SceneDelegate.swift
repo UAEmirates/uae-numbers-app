@@ -1,4 +1,5 @@
 import UIKit
+import GoogleSignIn
 
 /// One window per scene. iPhone Duo can show the app in two windows or beside another app, so every scene gets its own page.
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -10,6 +11,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = WebViewController()
         window.makeKeyAndVisible()
         self.window = window
+    }
+
+    // Google's sign-in page returns to the app through a link.
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for c in URLContexts where Accounts.enabled { _ = GIDSignIn.sharedInstance.handle(c.url) }
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
