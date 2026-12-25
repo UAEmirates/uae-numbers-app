@@ -1,0 +1,137 @@
+name: Build iPhone app
+
+on:
+  push:
+    paths: ["ios/**", "app/src/main/assets/index.html", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Upload to TestFlight (needs the Apple secrets)"
+        type: boolean
+        default: true
+
+jobs:
+  # Always: build for the simulator (no Apple account needed) and take screenshots.
+  simulator:
+    if: ${{ !contains(github.event.head_commit.message, '[testflight-only]') }}
+    runs-on: macos-26
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      # Test builds made before data/plates.json is on main read the plates list from their own branch.
+      - name: Point test builds at this branch's plates list
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        working-directory: ${{ github.workspace }}
+        run: |
+          U=https://raw.githubusercontent.com/UAEmirates/uae-numbers-app
+          if curl -sfI "$U/main/data/plates.json" >/dev/null; then echo "main has the plates list"; else
+            sed -i.bak "s#$U/main/data/plates.json#$U/$GITHUB_REF/data/plates.json#" app/src/main/assets/index.html
+            rm app/src/main/assets/index.html.bak; grep -o "const PLATES_URL=[^;]*" app/src/main/assets/index.html
+          fi
+      - name: Use the newest Xcode on the runner
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"; xcodebuild -version
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project UAENumbers.xcodeproj -scheme UAENumbers -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | tail -40
+          test ${PIPESTATUS[0]} -eq 0
+      - name: Screenshots
+        run: ./shots.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-screenshots
+          path: ios/shots/
+      - name: Keep the screenshots on the ios-screenshots branch
+        run: |
+          cd shots
+          git init -q -b ios-screenshots && git add . 
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshots from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ios-screenshots
+
+  # When run by hand with the Apple secrets set: sign, archive and send to TestFlight.
+  testflight:
+    if: (github.event_name == 'workflow_dispatch' && inputs.testflight) || contains(github.event.head_commit.message, '[testflight')
+    # Two Mac pools, because GitHub sometimes has no free machine in one of them. Whichever finishes first uploads;
+    # the other then fails on the duplicate build number, which is harmless.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      # Test builds made before data/plates.json is on main read the plates list from their own branch.
+      - name: Point test builds at this branch's plates list
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        working-directory: ${{ github.workspace }}
+        run: |
+          U=https://raw.githubusercontent.com/UAEmirates/uae-numbers-app
+          if curl -sfI "$U/main/data/plates.json" >/dev/null; then echo "main has the plates list"; else
+            sed -i.bak "s#$U/main/data/plates.json#$U/$GITHUB_REF/data/plates.json#" app/src/main/assets/index.html
+            rm app/src/main/assets/index.html.bak; grep -o "const PLATES_URL=[^;]*" app/src/main/assets/index.html
+          fi
+      - name: Use the newest Xcode on the runner
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"; xcodebuild -version
+      - name: Check the Apple secrets
+        run: |
+          for v in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!v}" ] || { echo "::error::Secret for $v is missing (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8)"; exit 1; }
+          done
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen
+      - name: Archive (unsigned; the export step signs it for the App Store, so no test device is needed)
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"; KEY="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          # Accept the .p8 as pasted: with or without the BEGIN/END lines, Windows line ends, spaces, or base64 of the whole file.
+          printf '%s' "$ASC_KEY_P8" | python3 -c '
+          import sys, re, base64
+          t = sys.stdin.read().replace("\\n", "\n").strip()
+          if "BEGIN" not in t:
+              try:
+                  d = base64.b64decode(re.sub(r"\s", "", t)).decode()
+                  if "BEGIN" in d: t = d
+              except Exception: pass
+          body = re.sub(r"-----[^-]+-----", "", t)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          print("-----BEGIN PRIVATE KEY-----")
+          for i in range(0, len(body), 64): print(body[i:i+64])
+          print("-----END PRIVATE KEY-----")
+          print("key body length:", len(body), file=sys.stderr)
+          ' > "$KEY"
+          xcodebuild -project UAENumbers.xcodeproj -scheme UAENumbers -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/UAENumbers.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" MARKETING_VERSION="1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO archive | tail -40
+          test ${PIPESTATUS[0]} -eq 0
+      - name: Upload to TestFlight
+        run: |
+          KEY="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          sed "s/TEAM_ID/$TEAM_ID/" ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/UAENumbers.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

@@ -1,0 +1,35 @@
+name: UAENumbers
+options:
+  bundleIdPrefix: com.dunestudio
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  UAENumbers:
+    type: application
+    platform: iOS
+    sources:
+      - path: UAENumbers
+      # The same page the Android app shows, so both apps always match.
+      - path: ../app/src/main/assets/index.html
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dunestudio.uaenumbers
+        PRODUCT_NAME: UAENumbers
+        INFOPLIST_FILE: UAENumbers/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  UAENumbers:
+    build:
+      targets:
+        UAENumbers: all
+    archive:
+      config: Release

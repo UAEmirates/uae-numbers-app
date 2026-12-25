@@ -1,0 +1,20 @@
+name: App Store status
+
+on:
+  push:
+    paths: [".github/workflows/asc-status.yml", "ios/tools/asc_status.py"]
+  workflow_dispatch:
+
+jobs:
+  status:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[asc-status]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pyjwt cryptography
+      - name: Read the review status from App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/tools/asc_status.py

@@ -2,44 +2,69 @@ name: Build app
 
 on:
   push:
-    branches: [main]
-    paths-ignore: ["data/**", "README.md"]
+    branches: [main, play-store]
+    paths-ignore: ["data/**", "README.md", "store/**", "PRIVACY.md", "ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Test builds made before data/plates.json is on main read the plates list from their own branch.
+      - name: Point test builds at this branch's plates list
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        working-directory: ${{ github.workspace }}
+        run: |
+          U=https://raw.githubusercontent.com/UAEmirates/uae-numbers-app
+          if curl -sfI "$U/main/data/plates.json" >/dev/null; then echo "main has the plates list"; else
+            sed -i.bak "s#$U/main/data/plates.json#$U/$GITHUB_REF/data/plates.json#" app/src/main/assets/index.html
+            rm app/src/main/assets/index.html.bak; grep -o "const PLATES_URL=[^;]*" app/src/main/assets/index.html
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
-      - name: Signing key
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/numbers.jks"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/numbers.jks" >> "$GITHUB_ENV"
-          fi
+          gradle-version: "8.14.3"
+      # APK for direct download (GitHub link): signed with the repo key so it updates over earlier GitHub installs.
       - name: Build APK
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk UAE-Numbers.apk
       - uses: actions/upload-artifact@v4
         with:
           name: UAE-Numbers-apk
           path: UAE-Numbers.apk
-      - name: Publish to the "latest" release
+      # Google Play bundle: built unsigned; it is signed with the private upload key outside this public repo.
+      - name: Build Play bundle (unsigned)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/play-store'
+        run: |
+          UNSIGNED_BUNDLE=1 gradle --no-daemon bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab UAE-Numbers-unsigned.aab
+      - name: Publish unsigned bundle to the "play-bundle" pre-release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/play-store'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view play-bundle >/dev/null 2>&1 || gh release create play-bundle --prerelease --target "$GITHUB_SHA" --title "Play bundle (unsigned, for signing)" --notes "Unsigned Android App Bundle. Not for installing; it is signed with the upload key before going to Google Play."
+          gh release upload play-bundle UAE-Numbers-unsigned.aab --clobber
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then cp UAE-Numbers.apk UAE-Numbers-test.apk; gh release upload play-bundle UAE-Numbers-test.apk --clobber; fi
+      - name: Publish APK to the "latest" release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "UAE Numbers app" --notes "Download UAE-Numbers.apk below and open it on your Android phone to install or update."
           gh release upload latest UAE-Numbers.apk --clobber
+      - name: Publish the test APK to its own pre-release (claude/* test builds only)
+        if: startsWith(github.ref, 'refs/heads/claude/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=test-plates
+          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --target "$GITHUB_SHA" --title "Test build: car plates" --notes "Android test APK for checking a change before it ships."
+          cp UAE-Numbers.apk UAE-Numbers-plates-test.apk
+          gh release upload $TAG UAE-Numbers-plates-test.apk --clobber
