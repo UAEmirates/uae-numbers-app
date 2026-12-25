@@ -37,3 +37,15 @@ for b in get(f"/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5")["data"]
 # Fri Dec 11 07:37:13 UTC 2026
 # Thu Dec 17 14:01:14 UTC 2026
 # Thu Dec 17 14:24:50 UTC 2026
+
+# Listing texts (public in the store) and screenshot sets of the newest version
+for inf in get(f"/v1/apps/{aid}/appInfos")["data"]:
+    print("APPINFO", inf["id"], inf["attributes"].get("state") or inf["attributes"].get("appStoreState"))
+    for l in get(f"/v1/appInfos/{inf['id']}/appInfoLocalizations")["data"]:
+        a = l["attributes"]; print("  NAME", json.dumps({k: a.get(k) for k in ("locale", "name", "subtitle", "privacyPolicyUrl")}, ensure_ascii=False))
+v = get(f"/v1/apps/{aid}/appStoreVersions?limit=1")["data"][0]
+for l in get(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations")["data"]:
+    a = l["attributes"]; print("TEXTS", json.dumps({k: a.get(k) for k in ("locale", "description", "keywords", "promotionalText", "whatsNew")}, ensure_ascii=False))
+    for s in get(f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets")["data"]:
+        shots = get(f"/v1/appScreenshotSets/{s['id']}/appScreenshots")["data"]
+        print("  SHOTS", s["attributes"]["screenshotDisplayType"], [x["attributes"]["fileName"] for x in shots])
