@@ -13,6 +13,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var web: WKWebView!
     private var loaded = false
     private var darkBars = false
+    private var tabs: GlassTabs?
 
     override var preferredStatusBarStyle: UIStatusBarStyle { darkBars ? .lightContent : .darkContent }
 
@@ -38,13 +39,23 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.allowsBackForwardNavigationGestures = false
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
-        // Top and sides stay clear of the status bar, Dynamic Island and camera; the page itself pads the bottom.
+        // The page runs under the status bar and pads the top and bottom itself; the sides stay clear of the camera.
+        web.scrollView.contentInsetAdjustmentBehavior = .never
         NSLayoutConstraint.activate([
-            web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            web.topAnchor.constraint(equalTo: view.topAnchor),
             web.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             web.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+
+        if GlassTabs.available {
+            let bar = GlassTabs()
+            bar.onSelect = { [weak self] id in
+                self?.web.evaluateJavaScript("document.querySelector('#tabbar [data-tab=\"\(id)\"]').click()")
+            }
+            bar.install(in: view)
+            tabs = bar
+        }
 
         if let url = Bundle.main.url(forResource: "index", withExtension: "html"),
            let html = try? String(contentsOf: url, encoding: .utf8) {
@@ -66,14 +77,21 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 preview += "try{localStorage.setItem('\(key)',JSON.stringify(\(jsString(v))))}catch(e){}"
             }
         }
+        if let v = UserDefaults.standard.string(forKey: "previewSection") {
+            preview += "try{localStorage.setItem('sec',JSON.stringify(\(jsString(v == "plates" ? "pl" : "num"))))}catch(e){}"
+        }
         if let id = UserDefaults.standard.string(forKey: "previewClick") {
             preview += "addEventListener('load',()=>setTimeout(()=>{const b=document.getElementById(\(jsString(id)));b&&b.click()},4000));"
+        }
+        if let y = UserDefaults.standard.string(forKey: "previewScroll").flatMap(Int.init) {
+            preview += "addEventListener('load',()=>setTimeout(()=>scrollTo(0,\(y)),6000));"
         }
         return """
         (function(){
           \(preview)
           const post=(op,args)=>{try{webkit.messageHandlers.native.postMessage({op,args})}catch(e){}};
           window.__canNotify=false;
+          window.__nativeTabs=\(GlassTabs.available);
           window.__appLink=\(jsString(link));
           window.NativeUI={
             version:()=>\(jsString(version)),
@@ -82,7 +100,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             askNotify:()=>post('askNotify',[]),
             canNotify:()=>window.__canNotify,
             shareImage:(b64,text,name)=>post('shareImage',[b64,text,name]),
-            setBars:(css,dark)=>post('setBars',[css,!!dark])
+            setBars:(css,dark)=>post('setBars',[css,!!dark]),
+            setTabs:j=>post('setTabs',[j])
           };
         })();
         """
@@ -104,6 +123,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if args.count >= 3, let b64 = args[0] as? String, let text = args[1] as? String { share(b64: b64, text: text) }
         case "setBars":
             if args.count >= 2, let css = args[0] as? String { setBars(css: css, dark: args[1] as? Bool ?? false) }
+        case "setTabs":
+            if let j = args.first as? String, let state = try? JSONDecoder().decode(GlassTabs.State.self, from: Data(j.utf8)) {
+                tabs?.apply(state)
+            }
         default:
             break
         }
@@ -114,6 +137,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let c = p.count >= 3 ? UIColor(red: p[0] / 255, green: p[1] / 255, blue: p[2] / 255, alpha: 1) : (dark ? .black : .white)
         view.backgroundColor = c
         darkBars = dark
+        tabs?.overrideUserInterfaceStyle = dark ? .dark : .light
         setNeedsStatusBarAppearanceUpdate()
     }
 

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-palette="sand"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>UAE Numbers</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -351,8 +351,46 @@ body:not([data-sec=pl]) .only-pl,body[data-sec=pl] .only-num{display:none!import
 .vpf label:focus-within{box-shadow:inset 0 0 0 1.5px var(--bar)}.vpf input:focus,.vpf select:focus{outline:0}
 .vres .vwhy{margin-top:14px}
 .pmk{text-align:center;display:flex;flex-direction:column;gap:2px}.pmk span,.pmk small{color:var(--mute);font-size:13px}.pmk b{font:800 21px "Inter Tight","IBM Plex Sans Arabic",sans-serif;color:var(--acc-ink)}.pmk b.s{font-size:16px}
+/* Liquid Glass: only the floating controls (tab bar, search, chips, plate page buttons) are glass; cards stay solid.
+   On iOS 26+ the app draws the tab bar itself with Apple's glass (html.ntab) and this page hides its own. */
+html{touch-action:pan-x pan-y}
+:root{--sat:env(safe-area-inset-top,0px);--tabgap:max(12px,calc(env(safe-area-inset-bottom,0px) - 12px));--tabh:calc(66px + var(--tabgap));
+--glass:light-dark(rgb(255 255 255/.58),rgb(26 28 24/.64));--gsel:light-dark(rgb(120 108 86/.17),rgb(255 255 255/.15));
+--gshadow:inset 0 1px 1px -.2px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.34)),inset 0 -1px 1px -.3px light-dark(rgb(255 255 255/.5),rgb(255 255 255/.1)),0 0 0 .5px light-dark(rgb(0 0 0/.08),rgb(255 255 255/.12)),0 6px 22px light-dark(rgb(40 36 26/.14),rgb(0 0 0/.45))}
+.tabbar,.search,.chip2:not([aria-pressed=true]):not([aria-expanded=true]),.phead .ib,.phead .shr,.phead .star,.pfoot{background:var(--glass)!important;-webkit-backdrop-filter:blur(9px) saturate(1.7);backdrop-filter:blur(9px) saturate(1.7);border:0;box-shadow:var(--gshadow)}
+@media (prefers-reduced-transparency:reduce){:root{--glass:var(--card)}}
+/* The page now runs under the status bar; a strip keeps the clock readable while content scrolls below it */
+header{padding-top:var(--sat)}
+.sfade,.sheet.pg::before,#platesh>div::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);z-index:19;background:linear-gradient(var(--bg) 80%,color-mix(in srgb,var(--bg) 85%,transparent));pointer-events:none}
+.sheet.pg::before,#platesh>div::before{position:absolute;z-index:3}
+.bar{background:none;top:var(--sat);padding-block:6px;pointer-events:none}
+.bar .search,.bar button,.bar form,.bar .tiles{pointer-events:auto}
+.bar::before{content:"";position:absolute;z-index:-1;inset:0 0 -26px;background:linear-gradient(color-mix(in srgb,var(--bg) 80%,transparent) 55%,transparent);opacity:0;transition:opacity .2s;pointer-events:none}
+.stuck .bar::before{opacity:1}
+.bar .tiles.chips{margin-inline:-16px;padding:10px 16px 14px}
+.search{min-height:48px;border-radius:24px}
+.search::placeholder{color:var(--ink);opacity:.62}
+.chip2{height:40px;border-radius:20px}
+.tabbar{left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:var(--tabgap);max-width:460px;margin-inline:auto;height:66px;border-radius:33px;padding:4px;align-items:stretch}
+.tabbar button{max-width:none;justify-content:center;gap:2px;border-radius:29px;font-size:11.5px;color:light-dark(#33372f,#eceee7);transition:background .2s}
+.tabbar i{height:27px}
+.tabbar button.on{background:var(--gsel)}.tabbar button.on i{background:none}.tabbar button.on svg{stroke-width:2.3}
+.ntab .tabbar{display:none}
+.grid{padding-bottom:calc(var(--tabh) + 24px)}
+.sheet.pg{inset:0}
+.sheet.pg>div{padding-bottom:calc(var(--tabh) + 24px)}
+/* Plate page: buttons and price bar float over the content */
+#platesh>div{position:relative}
+.phead{position:absolute;z-index:4;top:var(--sat);left:0;right:0;max-width:none;padding:8px 16px;pointer-events:none}
+.phead>*{pointer-events:auto}
+.phead .ib,.phead .shr,.phead .star{width:46px;height:46px;border-radius:23px}
+.pscroll{padding-top:calc(var(--sat) + 66px);padding-bottom:calc(var(--tabh) + 26px)}
+.pfoot{position:absolute;z-index:4;left:16px;right:16px;bottom:var(--tabgap);max-width:640px;margin-inline:auto;border-radius:34px;padding:9px}
+.pfoot>div{padding-inline-start:12px}
+.pfoot .wa{border-radius:25px;min-height:50px;box-shadow:inset 0 0 0 1px var(--edge)}
 </style>
 </head><body data-sec="num">
+<div class="sfade"></div>
 
 <div class="updf" id="updf" hidden><img id="ulogo" alt=""><h2 data-t="u_req"></h2><p data-t="u_reqd"></p><span class="v" id="uver"></span><button class="go" type="button" data-upd data-t="u_now"></button></div>
 <div class="splash" id="splash"><img id="slogo" alt=""></div>
@@ -847,6 +885,18 @@ function tab(k){curTab=k;closePF();$('aboutsh').hidden=true;$('sortsh').hidden=t
  if(k==='val')$('verr').textContent='';
  if(k==='al'){$('aerr').textContent='';renderAlerts()}}
 $('tabbar').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)});
+addEventListener('scroll',()=>document.documentElement.classList.toggle('stuck',scrollY>90),{passive:true});
+// ---- Native glass tab bar (iOS 26+): the app draws it, this page tells it what to show ----
+if(window.__nativeTabs){document.documentElement.classList.add('ntab');
+ const over=['updf','splash','welcome','sortsh','emsh','platesh','aboutsh'].map($).filter(Boolean);let last='';
+ const send=()=>{const m={rtl:document.documentElement.dir==='rtl',
+   show:!over.some(e=>e.isConnected&&!e.hidden&&!/closing|out/.test(e.className)),
+   tabs:[...document.querySelectorAll('#tabbar [data-tab]')].map(b=>{const n=b.querySelector('.bdg'),d=b.querySelector('.dot');
+    return{id:b.dataset.tab,label:b.querySelector('span[data-t]').textContent,on:b.classList.contains('on'),badge:n&&!n.hidden?n.textContent:'',dot:!!d&&!d.hidden}})};
+  const j=JSON.stringify(m);if(j!==last){last=j;NativeUI.setTabs(j)}};
+ const mo=new MutationObserver(send);mo.observe($('tabbar'),{subtree:true,childList:true,characterData:true,attributes:true});
+ over.forEach(e=>mo.observe(e,{attributes:true,attributeFilter:['hidden','class']}));
+ mo.observe(document.body,{childList:true});send()}
 $('more').addEventListener('click',()=>{const f=$('f');const open=f.hidden||f.classList.contains('closing');if(open){f.classList.remove('closing');f.hidden=false}else shut(f);$('more').setAttribute('aria-expanded',open)});
 $('f').addEventListener('input',e=>{$('patcw').hidden=$('pat').value!=='custom';render()});$('f').addEventListener('submit',e=>e.preventDefault());
 $('q').addEventListener('input',render);
