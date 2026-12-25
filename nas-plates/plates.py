@@ -7,7 +7,8 @@ It works on a copy of that updater's browser profile, so the phone numbers updat
 
 Run by hand: put a file data/run-now next to this one. Empty = normal run. JSON options:
 {"dry": true} publishes nothing and writes data/preview.json; {"days": 2} looks back N days;
-{"reread": true} also reads posts that were read before.
+{"reread": true} also reads posts that were read before; {"check_login": true} only checks the Instagram login;
+{"check_login": "signed out"} sends the Telegram alert for an ended login, as a test.
 """
 import base64
 import datetime as dt
@@ -112,8 +113,7 @@ def read_seller(page, seller, since):
     try:
         page.goto(f'https://www.instagram.com/{seller.lstrip("@")}/?hl=en', wait_until='domcontentloaded')
         u.pause(6, 9)
-        if '/accounts/login' in page.url or '/challenge' in page.url:
-            raise RuntimeError('Instagram asked to log in again or showed a security check')
+        u.check_login(page)
         texts += page.evaluate("() => [...document.querySelectorAll('script[type=\"application/json\"]')].map(s => s.textContent)")
         collect()
         idle = 0
@@ -137,30 +137,6 @@ def read_seller(page, seller, since):
             posts.append(dict(code=x['code'], ts=ts_of(x), caption=(x.get('caption') or {}).get('text') or '',
                               images=[i for i in imgs if i][:MAX_IMAGES]))
     return posts
-
-
-def signed_in(page):
-    """Instagram keeps the session cookie after it ended the session, so look at the page and not at the cookie."""
-    page.goto('https://www.instagram.com/?hl=en', wait_until='domcontentloaded')
-    u.pause(5, 8)
-    return '/accounts/login' not in page.url and '/challenge' not in page.url \
-        and not page.locator('input[type="password"]').count()
-
-
-def sign_in(ctx, page):
-    if signed_in(page):
-        return
-    sid = u.E('IG_SESSIONID')
-    if sid:
-        u.log('saved login has ended, trying IG_SESSIONID from settings.env')
-        ctx.clear_cookies(name='sessionid')
-        ctx.add_cookies([{'name': 'sessionid', 'value': sid, 'domain': '.instagram.com', 'path': '/',
-                          'secure': True, 'httpOnly': True}])
-        if signed_in(page):
-            return
-    u.log('not signed in:', u.page_info(page))
-    raise RuntimeError('The Instagram login of the second account has ended. '
-                       'Put a new IG_SESSIONID in numbers-updater/settings.env.')
 
 
 def ts_of(node):
@@ -290,7 +266,7 @@ def run(opt):
     cutoff = (today - dt.timedelta(days=u.WINDOW_DAYS)).isoformat()
     doc, sha = load_doc()
     client = anthropic.Anthropic()
-    events, problems, bad, new_posts, ok = [], [], [], 0, []
+    events, problems, bad, new_posts, ok, signed_out = [], [], [], 0, [], None
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
@@ -299,18 +275,30 @@ def run(opt):
             user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
                        'Chrome/131.0.0.0 Safari/537.36')
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        sign_in(ctx, page)
+        if opt.get('check_login') == 'signed out':  # test of the alert: same steps without any login
+            ctx.clear_cookies()
+            u.open_home(page)
+        u.sign_in(ctx, page)
+        if opt.get('check_login'):
+            page.goto('https://www.instagram.com/numra_plates/?hl=en', wait_until='domcontentloaded')
+            u.pause(5, 8)
+            u.check_login(page)
+            u.log('login check: signed in')
+            return ctx.close()
         for seller in SELLERS:
             last = st['last_ok'].get(seller, now - 86400)
             since = now - opt['days'] * 86400 if opt.get('days') else max(
                 min(now - 3 * 86400, last - 86400), now - u.WINDOW_DAYS * 86400)
             try:
                 posts = read_seller(page, seller, since)
+            except u.LoginEnded as e:  # signed out in the middle; the sellers left are read from their own last time
+                u.log(seller, 'signed out:', e)
+                problems.append(f'Stopped at {seller}: signed out of Instagram')
+                signed_out = str(e)
+                break
             except Exception as e:
                 problems.append(f'{seller}: {e}')
                 u.log(seller, 'error', e)
-                if 'log in' in str(e) or 'security' in str(e):
-                    break
                 continue
             fresh = [q for q in posts if opt.get('reread') or q['code'] not in st['seen']]
             u.log(seller, len(posts), 'posts in range,', len(fresh), 'to read')
@@ -338,6 +326,8 @@ def run(opt):
             u.pause(5, 12)
         ctx.close()
 
+    if signed_out and not ok:
+        raise u.LoginEnded(signed_out)
     if not ok:
         raise RuntimeError('no seller could be read. ' + '; '.join(problems)[:500])
     rows, rep = merge(doc['rows'], events, cutoff)
@@ -356,6 +346,8 @@ def run(opt):
     msg = summary(today, new_posts, rep, rows, problems, bad, dry)
     u.tg(msg, html=True)
     u.log(msg)
+    if signed_out:
+        u.login_alert('Car plates update', signed_out)
 
 
 def name(r):
@@ -391,6 +383,9 @@ def summary(today, new_posts, rep, rows, problems, bad, dry, limit=8):
 def safe_run(opt):
     try:
         run(opt)
+    except u.LoginEnded as e:
+        u.log('login ended:', e)
+        u.login_alert('Car plates update' + (' (test)' if opt.get('check_login') else ''), e)
     except Exception as e:
         traceback.print_exc()
         u.tg(f'❌ <b>Car plates update failed</b>\n\nReason:\n{u.esc(e)}', html=True)

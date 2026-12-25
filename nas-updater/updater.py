@@ -54,13 +54,18 @@ def tg(text, html=False):
     if not tok or not chat:
         log('telegram not set:', text)
         return
-    try:
-        requests.post(f'https://api.telegram.org/bot{tok}/sendMessage',
-                      data={'chat_id': chat, 'text': text[:4000], 'disable_web_page_preview': 'true',
-                            **({'parse_mode': 'HTML'} if html else {})},
-                      timeout=30)
-    except Exception as e:  # never fail the run because of an alert
-        log('telegram error', e)
+    for wait in (5, 30, 0):  # an alert must not get lost to a short network problem
+        try:
+            r = requests.post(f'https://api.telegram.org/bot{tok}/sendMessage',
+                              data={'chat_id': chat, 'text': text[:4000], 'disable_web_page_preview': 'true',
+                                    **({'parse_mode': 'HTML'} if html else {})},
+                              timeout=30)
+            if r.ok:
+                return
+            log('telegram refused the message:', r.status_code, r.text[:200])
+        except Exception as e:  # never fail the run because of an alert
+            log('telegram error', type(e).__name__)
+        time.sleep(wait)
 
 
 # ---------------------------------------------------------------- GitHub
@@ -192,25 +197,66 @@ def security_code(ctx, page):
             return
 
 
-def signed_in(page):
-    """The session cookie stays after Instagram ends the session, so look at the page and not at the cookie."""
+class LoginEnded(RuntimeError):
+    """The second Instagram account is signed out or blocked. str() is the reason, in plain words."""
+
+
+BLOCKED = {  # part of the address -> what it means
+    '/accounts/login': 'Instagram asks to log in again (the session expired or was ended)',
+    '/challenge': 'Instagram asks to confirm the account (security check)',
+    '/checkpoint': 'Instagram asks to confirm the account (security check)',
+    '/auth_platform': 'Instagram asks for a security code or a robot check',
+    '/two_factor': 'Instagram asks for a two-step login code',
+    '/accounts/suspended': 'the account is suspended',
+    '/accounts/disabled': 'the account is disabled'}
+LOGIN_FORM = ('input[type="password"], a[href*="/accounts/login"], a[href*="/accounts/emailsignup"], '
+              'form[action*="/accounts/login"]')
+
+
+def check_login(page):
+    """Raise LoginEnded unless the open Instagram page is shown to a signed-in account. The cookie alone proves
+    nothing: it stays after Instagram ends the session."""
+    for part, reason in BLOCKED.items():
+        if part in page.url:
+            raise LoginEnded(reason)
+    if page.locator(LOGIN_FORM).count() or page.get_by_role(
+            'button', name=re.compile(r'^(log in|log into|sign up|continue as)', re.I)).count():
+        raise LoginEnded(BLOCKED['/accounts/login'])
+    if not logged_in(page.context):
+        raise LoginEnded('Instagram removed the saved login')
+
+
+def open_home(page):
     page.goto('https://www.instagram.com/?hl=en', wait_until='domcontentloaded')
     pause(5, 8)
-    return '/accounts/login' not in page.url and not page.locator('input[type="password"]').count()
+    check_login(page)
 
 
-def renew_login(ctx, page):
-    """After login(): True when really signed in. A saved cookie that has ended is replaced by IG_SESSIONID once."""
-    if signed_in(page):
-        return True
-    sid = E('IG_SESSIONID')
-    if sid:
-        log('saved login has ended, trying IG_SESSIONID from settings.env')
+def sign_in(ctx, page):
+    """Open Instagram signed in, or raise LoginEnded. IG_SESSIONID is tried once when the saved login has ended."""
+    try:
+        return open_home(page)
+    except LoginEnded as e:
+        log('saved login does not work:', e)
+    try:
         ctx.clear_cookies(name='sessionid')
-        ctx.add_cookies([{'name': 'sessionid', 'value': sid, 'domain': '.instagram.com', 'path': '/',
-                          'secure': True, 'httpOnly': True}])
-        return signed_in(page)
-    return False
+        login(ctx, page)
+        open_home(page)
+    except LoginEnded:
+        log('not signed in:', page_info(page))
+        raise
+    except Exception as e:
+        log('not signed in:', page_info(page))
+        raise LoginEnded(str(e)) from e
+
+
+def login_alert(what, reason):
+    tg(f'🔑 <b>Instagram login needed</b>\n\n'
+       f'{esc(what)} stopped: the second account is signed out.\nReason: {esc(reason)}\n\n'
+       f'1. Log in with the second account in an Incognito window (and finish any check it asks for).\n'
+       f'2. Put the new sessionid in numbers-updater/settings.env (IG_SESSIONID).\n'
+       f'3. Tell Claude in the project, so both updates are restarted.\n\n'
+       f'Missed posts are read after that. This message repeats at every update until the login works.', html=True)
 
 
 def login(ctx, page):
@@ -319,8 +365,7 @@ def read_seller(page, seller, since):
     try:
         page.goto(f'https://www.instagram.com/{seller.lstrip("@")}/?hl=en', wait_until='domcontentloaded')
         pause(6, 9)
-        if '/accounts/login' in page.url or '/challenge' in page.url:
-            raise RuntimeError('Instagram asked to log in again or showed a security check')
+        check_login(page)
         texts += page.evaluate("() => [...document.querySelectorAll('script[type=\"application/json\"]')].map(s => s.textContent)")
         collect()
         idle = 0
@@ -485,7 +530,7 @@ def run():
     rows = doc['rows']
     ex = examples(rows)
     client = anthropic.Anthropic()
-    upd, problems, new_posts = [], [], 0
+    upd, problems, new_posts, signed_out = [], [], 0, None
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
@@ -494,20 +539,18 @@ def run():
             user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
                        'Chrome/131.0.0.0 Safari/537.36')
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.goto('https://www.instagram.com/?hl=en', wait_until='domcontentloaded')
-        pause()
-        login(ctx, page)
-        if not renew_login(ctx, page):
-            problems.append('The Instagram login of the second account has ended, so some posts are missing. '
-                            'Put a new IG_SESSIONID in settings.env.')
+        sign_in(ctx, page)
         for seller in SELLERS:
             try:
                 posts = read_seller(page, seller, month_ago)
+            except LoginEnded as e:  # signed out in the middle of the run
+                log(seller, 'signed out:', e)
+                problems.append(f'Stopped at {seller}: signed out of Instagram')
+                signed_out = str(e)
+                break
             except Exception as e:
                 problems.append(f'{seller}: {e}')
                 log(seller, 'error', e)
-                if 'log in' in str(e) or 'security' in str(e):
-                    break
                 continue
             fresh = [q for q in posts if q['code'] not in st['seen']]
             log(seller, len(posts), 'posts in range,', len(fresh), 'not read yet')
@@ -538,7 +581,8 @@ def run():
     # forget seen posts older than ~5 weeks
     old = (today - dt.timedelta(days=WINDOW_DAYS + 10)).isoformat()
     st['seen'] = {k: v for k, v in st['seen'].items() if v >= old}
-    st['last_ok'] = now
+    if not signed_out:  # otherwise the next run looks back to the last complete one
+        st['last_ok'] = now
     st['covered_days'] = max(st.get('covered_days', 0), covered)
     json.dump(st, open(STATE, 'w'))
 
@@ -554,6 +598,8 @@ def run():
     msg = summary(today, new_posts, rep, avail, len(rows), problems)
     tg(msg, html=True)
     log(msg)
+    if signed_out:
+        login_alert('Numbers update', signed_out)
 
 
 # ---------------------------------------------------------------- Telegram summary
@@ -618,6 +664,9 @@ def next_run(at):
 def safe_run():
     try:
         run()
+    except LoginEnded as e:
+        log('login ended:', e)
+        login_alert('Numbers update', e)
     except Exception as e:
         traceback.print_exc()
         tg(f'❌ <b>Numbers update failed</b>\n\nReason:\n{esc(e)}', html=True)
