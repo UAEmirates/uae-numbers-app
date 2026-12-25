@@ -40,7 +40,6 @@ jobs:
           path: UAE-Numbers.apk
       # Google Play bundle: built unsigned; it is signed with the private upload key outside this public repo.
       - name: Build Play bundle (unsigned)
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/play-store'
         run: |
           UNSIGNED_BUNDLE=1 gradle --no-daemon bundleRelease
           cp app/build/outputs/bundle/release/app-release.aab UAE-Numbers-unsigned.aab
@@ -68,3 +67,4 @@ jobs:
           gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --target "$GITHUB_SHA" --title "Test build: sign-in" --notes "Android test APK for checking a change before it ships."
           cp UAE-Numbers.apk UAE-Numbers-signin-test.apk
           gh release upload $TAG UAE-Numbers-signin-test.apk --clobber
+          gh release upload $TAG UAE-Numbers-unsigned.aab --clobber
