@@ -1,9 +1,24 @@
-"""Creates App Store version VERSION, sets What's New, attaches TestFlight build BUILD and submits it for review.
-Runs only from the [asc-release] workflow; each step is skipped if already done."""
-import os, re, time, json, urllib.request, jwt
+"""Prepares App Store version VERSION as a draft: name, texts, screenshots, What's New.
+Runs only from the [asc-release] workflow. It attaches BUILD and submits for review ONLY when the commit message
+also has [asc-submit]; without that nothing leaves the draft. Safe to run again."""
+import os, re, sys, glob, time, json, hashlib, urllib.request, jwt
 
-VERSION = "1.3"
-BUILD = "29"
+VERSION = "1.4"
+BUILD = ""  # the TestFlight build to submit, set just before [asc-submit]
+SUBMIT = "[asc-submit]" in os.environ.get("COMMIT_MSG", "")
+NAMES = {"ar": "أرقام الإمارات: هواتف ولوحات", "en": "UAE Numbers: Phones & Plates"}
+# Approved edits to the live description: each old sentence must be there (or already replaced).
+EDITS = {
+ "en": [("05X gathers the numbers listed by", "UAE Numbers gathers the phone numbers and car plates listed by"),
+        ("WHY 05X", "WHY UAE NUMBERS"),
+        ("No sign-up, no ads, no tracking. Favorites and alerts stay on your phone.",
+         "Sign-in is optional, and there are no ads. Sign in to keep your favorites and settings in your account, or continue as a guest and they stay on your phone."),
+        ("05X lists numbers from sellers; it does not sell numbers.", "UAE Numbers shows sellers' listings; it does not sell numbers or plates.")],
+ "ar": [("تطبيق 05X يجمع لك الأرقام اللي", "تطبيق أرقام الإمارات يجمع لك أرقام الهواتف ولوحات السيارات اللي"),
+        ("ليش 05X", "ليش أرقام الإمارات"),
+        ("بدون تسجيل، بدون إعلانات، بدون تتبّع. المفضلة والتنبيهات تبقى في جوالك.",
+         "تسجيل الدخول اختياري، وبدون إعلانات. إذا سجلت دخولك تُحفظ مفضلتك وإعداداتك في حسابك، وإذا استمريت كضيف تبقى في جوالك.")]}
+SHOTS = {"APP_IPHONE_61": "iphone", "APP_IPHONE_DUO": "duo"}
 NOTES = {"ar": "تحسينات وإصلاحات لبعض المميزات في التطبيق.",
          "en": "Improvements and fixes to some app features."}
 
@@ -41,14 +56,65 @@ vid = v["id"]; print("VERSION", VERSION, v["attributes"].get("appStoreState"))
 if v["attributes"].get("appStoreState") not in (None, "PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED"):
     print("Version is already past preparation; nothing to do."); raise SystemExit
 
-# 2. What's New
-for loc in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]:
-    lang = loc["attributes"]["locale"]
-    text = NOTES["ar"] if lang.startswith("ar") else NOTES["en"]
-    call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"whatsNew": text}}})
-    print("WHATS NEW", lang, "=", text)
+# 2. name (needs the draft app info that comes with the new version)
+short = lambda loc: "ar" if loc.startswith("ar") else "en"
+info = next(x for x in call("GET", f"/v1/apps/{aid}/appInfos")["data"]
+            if (x["attributes"].get("state") or x["attributes"].get("appStoreState")) not in ("READY_FOR_DISTRIBUTION", "READY_FOR_SALE"))
+for loc in call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations")["data"]:
+    n = NAMES[short(loc["attributes"]["locale"])]
+    if loc["attributes"]["name"] != n:
+        call("PATCH", f"/v1/appInfoLocalizations/{loc['id']}", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": {"name": n}}})
+    print("NAME", loc["attributes"]["locale"], "=", n)
 
-# 3. build (wait for processing)
+# 3. description, What's New, screenshots
+def upload(set_id, path):
+    d = open(path, "rb").read()
+    r = call("POST", "/v1/appScreenshots", {"data": {"type": "appScreenshots", "attributes": {"fileName": os.path.basename(path), "fileSize": len(d)},
+        "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}}}})["data"]
+    for op in r["attributes"]["uploadOperations"]:
+        urllib.request.urlopen(urllib.request.Request(op["url"], method=op["method"], data=d[op["offset"]:op["offset"] + op["length"]],
+                                                      headers={h["name"]: h["value"] for h in op["requestHeaders"]})).read()
+    call("PATCH", f"/v1/appScreenshots/{r['id']}", {"data": {"type": "appScreenshots", "id": r["id"],
+        "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(d).hexdigest()}}})
+    return r["id"]
+
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "store-screenshots")
+for loc in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]:
+    lang, at = short(loc["attributes"]["locale"]), loc["attributes"]
+    desc = at["description"]
+    for old, new in EDITS[lang]:
+        if new in desc: continue
+        if old not in desc: raise SystemExit(f"Description ({lang}) no longer has: {old}")
+        desc = desc.replace(old, new)
+    if "05X" in desc: raise SystemExit("05X is still in the description")
+    call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"],
+        "attributes": {"description": desc, "whatsNew": NOTES[lang]}}})
+    print("TEXTS", at["locale"], "saved")
+    sets = {x["attributes"]["screenshotDisplayType"]: x["id"] for x in call("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"]}
+    for kind, folder in SHOTS.items():
+        files = sorted(glob.glob(f"{root}/{folder}/{lang}-*.png"))
+        if len(files) != 6: raise SystemExit(f"Expected 6 pictures in {folder}/{lang}, found {len(files)}")
+        if kind not in sets:
+            sets[kind] = call("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": kind},
+                "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"]}}}}})["data"]["id"]
+        old = call("GET", f"/v1/appScreenshotSets/{sets[kind]}/appScreenshots")["data"]
+        if [x["attributes"].get("sourceFileChecksum") for x in old] == [hashlib.md5(open(f, "rb").read()).hexdigest() for f in files]:
+            print("SHOTS", lang, kind, "already up to date"); continue
+        for x in old: call("DELETE", f"/v1/appScreenshots/{x['id']}")
+        ids = [upload(sets[kind], f) for f in files]
+        call("PATCH", f"/v1/appScreenshotSets/{sets[kind]}/relationships/appScreenshots", {"data": [{"type": "appScreenshots", "id": i} for i in ids]})
+        for _ in range(20):
+            st = [x["attributes"]["assetDeliveryState"]["state"] for x in call("GET", f"/v1/appScreenshotSets/{sets[kind]}/appScreenshots")["data"]]
+            if all(x in ("COMPLETE", "FAILED") for x in st): break
+            time.sleep(5)
+        print("SHOTS", lang, kind, st)
+        if "FAILED" in st: raise SystemExit("A picture was refused")
+
+if not SUBMIT:
+    print("DRAFT READY, nothing submitted"); raise SystemExit
+if not BUILD: raise SystemExit("Set BUILD before submitting")
+
+# 4. build (wait for processing)
 for i in range(60):
     bs = call("GET", f"/v1/builds?filter[app]={aid}&filter[version]={BUILD}&limit=5")["data"]
     st = bs[0]["attributes"]["processingState"] if bs else "NOT_UPLOADED"
@@ -62,7 +128,7 @@ bid = bs[0]["id"]
 call("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build", {"data": {"type": "builds", "id": bid}})
 print("BUILD ATTACHED", BUILD)
 
-# 4. submit for review
+# 5. submit for review
 subs = call("GET", f"/v1/reviewSubmissions?filter[app]={aid}&filter[platform]=IOS&limit=10")["data"]
 s = next((x for x in subs if x["attributes"]["state"] == "READY_FOR_REVIEW"), None)
 if not s:

@@ -13,8 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pyjwt cryptography
-      - name: Create version, attach build, submit for review
+      - name: Prepare the draft version (submits only with [asc-submit])
         env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
