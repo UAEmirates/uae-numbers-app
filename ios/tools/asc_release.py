@@ -4,7 +4,7 @@ also has [asc-submit]; without that nothing leaves the draft. Safe to run again.
 import os, re, sys, glob, time, json, hashlib, urllib.request, jwt
 
 VERSION = "1.4"
-BUILD = ""  # the TestFlight build to submit, set just before [asc-submit]
+BUILD = "45"  # the TestFlight build to submit
 SUBMIT = "[asc-submit]" in os.environ.get("COMMIT_MSG", "")
 NAMES = {"ar": "أرقام الإمارات: هواتف ولوحات", "en": "UAE Numbers: Phones & Plates"}
 # Approved edits to the live description: each old sentence must be there (or already replaced).
