@@ -22,6 +22,15 @@ SHOTS = {"APP_IPHONE_61": "iphone", "APP_IPHONE_DUO": "duo"}
 NOTES = {"ar": "تحسينات وإصلاحات لبعض المميزات في التطبيق.",
          "en": "Improvements and fixes to some app features."}
 
+# The old review notes said "no login, no analytics"; keep them true for this version.
+REVIEW = [
+ ("2. Purpose and audience: UAE Numbers", "2. New in 1.4: optional sign-in with Apple or Google, car plate listings next to phone numbers, and a new logo.\n\nPurpose and audience: UAE Numbers"),
+ ("No account or login is needed. Open the app",
+  "No account is needed: tap \"Continue as guest\" on the first screen and every feature works. Sign-in with Apple or Google is optional and only keeps favorites and settings across devices. To delete an account: Settings, Account, Delete account. Open the app"),
+ ("The only one is a public GitHub repository that hosts the daily-updated list of numbers (JSON) that the app downloads. No analytics, ads, payments, login or AI services. No user data is collected.",
+  "(a) A public GitHub repository hosts the daily-updated lists (JSON) that the app downloads. (b) Firebase Authentication and Cloud Firestore, only for people who choose to sign in: name, email, user ID, favorites and settings. (c) Aptabase, anonymous usage statistics. No ads, tracking, payments or AI services."),
+]
+
 def key():
     t = os.environ["ASC_KEY_P8"].replace("\\n", "\n")
     body = re.sub(r"[^A-Za-z0-9+/=]", "", re.sub(r"-----[^-]+-----", "", t))
@@ -109,6 +118,16 @@ for loc in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations
             time.sleep(5)
         print("SHOTS", lang, kind, st)
         if "FAILED" in st: raise SystemExit("A picture was refused")
+
+# review notes (their text is private, so it is never printed)
+rd = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail")["data"]
+rn = rd["attributes"].get("notes") or ""
+for old, new in REVIEW:
+    if new in rn: continue
+    if old not in rn: raise SystemExit(f"Review notes no longer have: {old[:40]}")
+    rn = rn.replace(old, new)
+call("PATCH", f"/v1/appStoreReviewDetails/{rd['id']}", {"data": {"type": "appStoreReviewDetails", "id": rd["id"], "attributes": {"notes": rn}}})
+print("REVIEW NOTES saved", len(rn))
 
 if not SUBMIT:
     print("DRAFT READY, nothing submitted"); raise SystemExit
