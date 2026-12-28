@@ -36,7 +36,7 @@ for b in get(f"/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5")["data"]
 # Thu Dec 10 18:02:48 UTC 2026
 # Fri Dec 11 07:37:13 UTC 2026
 # Thu Dec 17 14:01:14 UTC 2026
-# status check 27 Dec 2026
+# status check 28 Dec 2026
 
 # Listing texts (public in the store) and screenshot sets of the newest version
 for inf in get(f"/v1/apps/{aid}/appInfos")["data"]:
