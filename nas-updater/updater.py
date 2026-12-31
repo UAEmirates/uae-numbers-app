@@ -421,9 +421,10 @@ SCHEMA = {
             'number': {'type': 'string'},
             'price': {'type': 'integer'},
             'status': {'type': 'string', 'enum': ['Available', 'Sold', 'Ask price']},
+            'carrier': {'type': 'string', 'enum': ['e&', 'du', 'unknown']},
             'score': {'type': 'integer'},
             'why': {'type': 'string'}},
-        'required': ['number', 'price', 'status', 'score', 'why'],
+        'required': ['number', 'price', 'status', 'carrier', 'score', 'why'],
         'additionalProperties': False}}},
     'required': ['numbers'],
     'additionalProperties': False}
@@ -434,9 +435,10 @@ Rules:
 - Write each number as "05X XXXXXXX" (prefix, space, seven digits). Digits the seller hides become X.
 - price: the asking price in AED as a whole number (20K = 20000). 0 when no price is shown.
 - status: "Sold" when marked sold, booked, reserved or taken; "Ask price" when there is no price; otherwise "Available".
+- carrier: "e&" when the image shows the Etisalat / e& logo or the post says Etisalat (اتصالات) for this number, "du" when it shows the du logo or says du (دو). Numbers can move between carriers, so never decide from the prefix (050, 052...) or from the seller. When the post does not show it, "unknown".
 - score 1-10 for how memorable the number is for an Instagram seller: repeats, few distinct digits and a sayable rhythm score high; hidden X digits lower the score. 10 is rare (e.g. 055 5555555). Use the examples below to stay consistent.
 - why: a few English words on what makes it memorable (e.g. "Triple 6 run, 6-7-8 ending").
-- When the post lists no numbers, return an empty list. Never guess digits you cannot read."""
+- When the post lists no numbers, return an empty list. Never guess digits you cannot read: read every digit of every number twice, and use X for a digit you are not sure of."""
 
 
 def examples(rows):
@@ -487,23 +489,69 @@ def read_post(client, ctx, post, seller, ex):
     when = dt.datetime.fromtimestamp(post['ts'], TZ).strftime('%Y-%m-%d')
     content.append({'type': 'text', 'text': f"Seller {seller}, posted {when}.\nCaption:\n{post['caption'][:3000]}\n\n"
                                             f"Score examples from the current list:\n{ex}"})
+    return read_checked(client, content, seller, when, post['code'])
+
+
+READ_EFFORT = E('READ_EFFORT', 'high')
+
+
+def read_once(client, content, seller, when):
+    """One reading of the post by Claude: {number: row}."""
     resp = client.beta.messages.create(
         model=MODEL, max_tokens=16000, system=SYSTEM,
         betas=['server-side-fallback-2026-07-01'], fallbacks='default',
-        output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': SCHEMA}},
+        output_config={'effort': READ_EFFORT, 'format': {'type': 'json_schema', 'schema': SCHEMA}},
         messages=[{'role': 'user', 'content': content}])
     if resp.stop_reason == 'refusal':
-        log('claude declined post', post['code'])
-        return []
+        return None
     text = next((b.text for b in resp.content if b.type == 'text'), '{"numbers": []}')
-    out = []
+    out = {}
     for n in json.loads(text)['numbers']:
         d = re.sub(r'[^0-9X]', '', n['number'].upper())
         if not re.fullmatch(r'05[0-9][0-9X]{7}', d):
             continue
-        out.append(dict(seller=seller, number=d[:3] + ' ' + d[3:], price=max(0, n['price']) or None,
-                        status=n['status'], posted_iso=when, score=max(1, min(10, n['score'])),
-                        why=n['why'].strip()[:120] or 'Mixed digits'))
+        out[d[:3] + ' ' + d[3:]] = dict(
+            seller=seller, number=d[:3] + ' ' + d[3:], price=max(0, n['price']) or None,
+            status=n['status'], carrier=n.get('carrier') or 'unknown', posted_iso=when,
+            score=max(1, min(10, n['score'])), why=n['why'].strip()[:120] or 'Mixed digits')
+    return out
+
+
+DOUBTS = []  # numbers the readings did not agree on in this run, sent to Telegram for a manual check
+
+
+def read_checked(client, content, seller, when, code):
+    """Read the post twice and keep only the numbers both readings agree on. When they differ, a third reading
+    decides: a number is kept when at least two of the three readings have it. The rest is not added and is sent
+    to Telegram to check by hand. The carrier is kept only when the readings that have the number agree on it."""
+    reads = []
+    for _ in range(2):
+        r = read_once(client, content, seller, when)
+        if r is None:
+            log('claude declined post', code)
+            return []
+        reads.append(r)
+    if set(reads[0]) != set(reads[1]):
+        r = read_once(client, content, seller, when)
+        reads.append(r if r is not None else {})
+    need = 2
+    out, doubt = [], []
+    for num in sorted(set().union(*reads)):
+        have = [r[num] for r in reads if num in r]
+        if len(have) < need:
+            doubt.append(num)
+            continue
+        x = dict(have[0])
+        cars = {h['carrier'] for h in have}
+        x['carrier'] = cars.pop() if len(cars) == 1 else 'unknown'
+        prices = [h['price'] for h in have]
+        x['price'] = max(set(prices), key=prices.count)
+        sts = [h['status'] for h in have]
+        x['status'] = max(set(sts), key=sts.count)
+        out.append(x)
+    if doubt:
+        log('   readings differ on', doubt, 'kept', [x['number'] for x in out])
+        DOUBTS.append(dict(seller=seller, code=code, numbers=doubt, kept=[x['number'] for x in out]))
     return out
 
 
@@ -514,7 +562,8 @@ def log_post(post, seller, got):
         with open(POST_LOG, 'a', encoding='utf-8') as f:
             f.write(json.dumps(dict(
                 code=post['code'], seller=seller, posted=dt.datetime.fromtimestamp(post['ts'], TZ).date().isoformat(),
-                numbers=[{k: g[k] for k in ('number', 'price', 'status', 'score', 'why')} for g in got]),
+                numbers=[{k: g[k] for k in ('number', 'price', 'status', 'carrier', 'score', 'why')} for g in got],
+                doubtful=next((d['numbers'] for d in DOUBTS if d['code'] == post['code']), [])),
                 ensure_ascii=False) + '\n')
     except Exception as e:  # never fail the run because of the archive
         log('post log error', e)
@@ -554,6 +603,7 @@ def run():
     ex = examples(rows)
     client = anthropic.Anthropic()
     upd, problems, new_posts, signed_out = [], [], 0, None
+    DOUBTS.clear()
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
@@ -672,6 +722,13 @@ def summary(today, new_posts, rep, avail, total, problems, limit=8):
             L.append(f'• {esc(n)}  |  {what}')
         if len(rep['changed']) > limit:
             L.append(f'… and {len(rep["changed"]) - limit} more')
+    if DOUBTS or rep.get('twins'):
+        L += ['', '<b>🔎 Please check (possible misreading):</b>']
+        for d in DOUBTS[:limit]:
+            L.append(f'• {esc(d["seller"])}: readings differ on {esc(", ".join(d["numbers"]))}, not added'
+                     f' (https://www.instagram.com/p/{d["code"]}/)')
+        for s, avail, sold, p in rep.get('twins', [])[:limit]:
+            L.append(f'• {esc(s)}: sold {esc(sold)} looks like available {esc(avail)} ({price_en(p)})')
     if problems:
         L += ['', '<b>⚠️ Notes:</b>'] + [f'• {esc(x)}' for x in problems[:5]]
     return '\n'.join(L)
