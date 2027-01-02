@@ -303,6 +303,9 @@ html:has(.sheet:not([hidden])),html:has(.sheet:not([hidden])) body{overflow:hidd
 .rate .stars svg{width:19px;height:19px;fill:var(--acc);stroke:none}
 /* Neutral sand buttons (chosen 2026-12-24); --bar colours score bars and dots, --edge outlines sand on the light page */
 [data-palette=sand]{--bg:light-dark(#f1f2ee,#101210);--ink:light-dark(#17191a,#eef1ea);--mute:light-dark(#6f746d,#959b92);--line:light-dark(#e4e6e0,#262a24);--acc:light-dark(#ece8e0,#3b362d);--acc-ink:light-dark(#4a4237,#d9cdb8);--on-acc:light-dark(#4a4237,#ece5d8);--panel:light-dark(#f1f2ee,#22261f);--card:light-dark(#ffffff,#191c18);--red:light-dark(#e5484d,#ff6b6f);--star:#f5a524;--hero:light-dark(#f1ede6,#2e2a23);--hero-ink:light-dark(#4a4237,#ece5d8);--soft:light-dark(#f1f2ee,#242822);--bar:light-dark(#9a8b74,#b8a88e);--edge:light-dark(#d9d1c3,#575043)}
+#grid .card.sold{opacity:1}
+#grid .card.sold :is(.num,.price,.score){opacity:.45}
+.tag.sold{background:light-dark(#d9363b,#e5484d);border:0;color:#fff;font-weight:700}
 [data-palette=sand] .card.in,[data-palette=sand][dir=rtl] .card.in{box-shadow:inset 0 0 0 1.5px var(--edge)}
 [data-palette=sand] .score i::after,[data-palette=sand] .vbar i,[data-palette=sand] .tabbar .dot{background:var(--bar)}
 [data-palette=sand] .rate .stars svg{fill:var(--bar)}
@@ -469,7 +472,7 @@ header{padding-top:var(--sat)}
 <label><span data-t="seller"></span><select id="sel"></select></label>
 <label><span data-t="carrier"></span><select id="car"><option value="" data-t="any"></option><option value="e&amp;" data-t="etisalat"></option><option value="du" data-t="du"></option></select></label>
 <label><span data-t="min"></span><select id="min"><option value="0" data-t="any"></option><option value="7">7+</option><option value="8">8+</option><option value="9">9+</option></select></label>
-<label class="chk"><input type="checkbox" id="hidesold" checked> <span data-t="hidesold"></span></label>
+<label class="chk"><input type="checkbox" id="hidesold"> <span data-t="hidesold"></span></label>
 <label class="chk"><input type="checkbox" id="hideask"> <span data-t="hideask"></span></label>
 <label class="chk"><input type="checkbox" id="hidex"> <span data-t="hidex"></span></label>
 <button type="button" class="btn fdone" id="fdone" data-t="f_done"></button>
@@ -841,6 +844,9 @@ function setup(){
 const curPat=()=>{const v=$('pat').value;if(!v)return null;if(/^r\d$/.test(v))return {rep:+v[1]};return compileTemplate(v==='custom'?$('patc').value:v)};
 const st=()=>({pt:curPat(),has:(+$('lo').value>0)||(+$('hi').value>0),lo:+$('lo').value||0,hi:+$('hi').value||1e9,sel:$('sel').value,car:$('car').value,min:+$('min').value,hidesold:$('hidesold').checked,hideask:$('hideask').checked,hidex:$('hidex').checked,q:compilePattern($('q').value)});
 const inR=(r,s)=>s.has&&r.price!=null&&r.price>=s.lo&&r.price<=s.hi&&r.status==='Available';
+// A sold number stays in the list with a red tag for one day after the updater saw it sold (sold_at), then leaves it.
+const SOLD_MS=864e5,justSold=r=>r.status==='Sold'&&Date.now()-Date.parse(r.sold_at||'')<SOLD_MS;
+const soldInR=(r,s)=>justSold(r)&&r.price!=null&&r.price>=s.lo&&r.price<=s.hi;
 const waIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
 // Same number + same price + same status from several sellers -> one card listing every seller.
 let byKey={};
@@ -850,6 +856,7 @@ function mergeRows(rows){
   let m=g.get(id);
   if(!m){m={...r,sellers:[r.seller],keys:[key(r)]};g.set(id,m);out.push(m)}
   else if(!m.sellers.includes(r.seller)){m.sellers.push(r.seller);m.keys.push(key(r));m.score=Math.max(m.score,r.score);
+   if((r.sold_at||'')>(m.sold_at||''))m.sold_at=r.sold_at;
    if((r.posted_iso||'')>(m.posted_iso||'')){m.posted_iso=r.posted_iso;m.posted=r.posted}}}
  for(const m of out)if(m.sellers.length>1&&m.why)m.why=m.why.replace(/\s*\|\s*Also listed by.*$/i,'');
  byKey={};for(const m of out)byKey[m.keys[0]]=m;
@@ -876,11 +883,12 @@ function render(){
  const pool=s.has?inb:avail;
  const best=pool.slice().sort((a,b)=>b.score-a.score||a.price-b.price)[0];
  $('setb').hidden=s.has||!D.length;$('inbud').hidden=!s.has;
- let rows=D.filter(r=>(!onlyIn||!s.has||onlyFav||inR(r,s))&&(!onlyFav||isFav(r))&&(!s.sel||(r.sellers||[r.seller]).includes(s.sel))&&(!s.car||r.carrier===s.car)&&r.score>=s.min&&(!s.hidesold||r.status!=='Sold'||onlyFav)&&(!s.hideask||r.status!=='Ask price')&&(!s.hidex||!r.hidden)&&patTest(r,s.pt)&&(!s.q||matchAt(r,s.q)));
+ const live=new Set(D.filter(r=>r.status!=='Sold').map(r=>digitsOf(r.number)));
+ let rows=D.filter(r=>(!onlyIn||!s.has||onlyFav||inR(r,s)||soldInR(r,s))&&(!onlyFav||isFav(r))&&(!s.sel||(r.sellers||[r.seller]).includes(s.sel))&&(!s.car||r.carrier===s.car)&&r.score>=s.min&&(r.status!=='Sold'||onlyFav||(!s.hidesold&&justSold(r)&&!live.has(digitsOf(r.number))))&&(!s.hideask||r.status!=='Ask price')&&(!s.hidex||!r.hidden)&&patTest(r,s.pt)&&(!s.q||matchAt(r,s.q)));
  const P=r=>r.price==null?Infinity:r.price;
  const cmp={best:(a,b)=>(inR(b,s)-inR(a,s))||b.score-a.score||P(a)-P(b),score:(a,b)=>b.score-a.score||P(a)-P(b),price:(a,b)=>priceDir>0?(P(a)-P(b)||b.score-a.score):((b.price||0)-(a.price||0)||b.score-a.score),new:(a,b)=>(b.posted_iso||'').localeCompare(a.posted_iso||'')||b.score-a.score,seller:(a,b)=>a.seller.localeCompare(b.seller)||b.score-a.score}[sortBy];
  rows.sort(cmp);
- $('count').textContent=D.length?t.nums(new Set(rows.map(r=>r.number)).size):t.loading;
+ $('count').textContent=D.length?t.nums(new Set(rows.filter(r=>onlyFav||r.status!=='Sold').map(r=>r.number)).size):t.loading;
  const qv=$('q').value.trim();$('qmsg').hidden=!qv||!!s.q;$('qmsg').textContent=t.a_bad;$('qalert').hidden=!(qv&&s.q);if(qv&&s.q)$('setb').hidden=true;
  $('sortl').textContent=t.sortl(sortBy==='price'?(priceDir>0?t.s_plo:t.s_phi):t['s_'+sortBy]);
  markSort();
